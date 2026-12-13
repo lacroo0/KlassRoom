@@ -49,10 +49,56 @@
         reserveErrorEl.hidden = !message;
     }
 
+    function normalizeSection(value) {
+        return String(value ?? "").trim().replace(/\s+/g, " ").toUpperCase();
+    }
+
+    function getProfile() {
+        try {
+            const raw = localStorage.getItem("klassroom_profile");
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const program = (parsed?.program ?? "").trim();
+            const section = (parsed?.section ?? "").trim();
+            const programSection = !program
+                ? section
+                : !section
+                    ? program
+                    : section.toUpperCase().startsWith(program.toUpperCase())
+                        ? section
+                        : `${program} ${section}`;
+
+            if (!programSection) return null;
+            return { program, section, programSection };
+        } catch {
+            return null;
+        }
+    }
+
+    function getProfileProgramSection() {
+        return getProfile()?.programSection ?? "";
+    }
+
+    function isReservationForUserSection(reservation, profile) {
+        if (!reservation || !profile) return false;
+        const resSection = normalizeSection(reservation.section);
+        const targetFull = normalizeSection(profile.programSection);
+        const targetSection = normalizeSection(profile.section);
+        if (!resSection || !targetFull) return false;
+        return resSection === targetFull || (Boolean(targetSection) && resSection === targetSection);
+    }
+
     function openReserveView(roomId) {
         if (headerTitleEl) headerTitleEl.textContent = "Reserve a Room";
         if (reserveRoomNameEl) reserveRoomNameEl.textContent = `Room ${roomId}`;
-        if (reserveForm) reserveForm.hidden = false;
+        if (reserveForm) {
+            reserveForm.hidden = false;
+            const sectionInput = reserveForm.querySelector('[name="section"]');
+            const profileSection = getProfileProgramSection();
+            if (sectionInput && !sectionInput.value.trim() && profileSection) {
+                sectionInput.value = profileSection;
+            }
+        }
         if (detailsView) detailsView.hidden = true;
         showReserveError("");
     }
@@ -107,20 +153,25 @@
     }
 
     function syncSummary() {
-        const reservedRooms = rooms
+        const profile = getProfile();
+        const matchingReservations = rooms
             .filter((btn) => btn.getAttribute("data-status") === "reserved")
-            .map((btn) => btn.getAttribute("data-room-id"))
-            .filter(Boolean);
+            .map((btn) => {
+                const roomId = btn.getAttribute("data-room-id");
+                return roomId ? { roomId, info: reservations.get(roomId) } : null;
+            })
+            .filter((item) => item && isReservationForUserSection(item.info, profile));
 
         if (selectedRoomEl) {
-            selectedRoomEl.textContent = reservedRooms.join(", ");
+            selectedRoomEl.textContent = matchingReservations.map((item) => item.roomId).join(", ");
         }
 
-        const latestId = reservedRooms[reservedRooms.length - 1];
-        const latestInfo = latestId ? reservations.get(latestId) : null;
+        const latestInfo = matchingReservations.length
+            ? matchingReservations[matchingReservations.length - 1].info
+            : null;
 
         if (summarySectionEl) {
-            summarySectionEl.textContent = latestInfo ? latestInfo.section : "";
+            summarySectionEl.textContent = profile ? profile.programSection : "";
         }
         if (summaryTimeEl) {
             summaryTimeEl.textContent = latestInfo
@@ -195,4 +246,6 @@
             closeModal();
         }
     });
+
+    syncSummary();
 })();

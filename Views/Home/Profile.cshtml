@@ -4,30 +4,61 @@
     ViewData["Title"] = "Profile";
     var displayName = User.FindFirstValue("name") ?? User.Identity?.Name ?? "PUP Student";
     var email = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("preferred_username") ?? "—";
-    var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpperInvariant() : "P";
+    var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName.Trim()[..1].ToUpperInvariant() : "P";
 }
 
 <section class="profile-card" aria-label="Student profile">
     <div class="profile-card__header">
-        <div class="profile-card__avatar" aria-hidden="true">@initial</div>
-        <div>
-            <h1 class="profile-card__name">@displayName</h1>
-            <p class="profile-card__email">@email</p>
+        <div class="profile-card__avatar" data-profile-avatar aria-hidden="true">@initial</div>
+        <div class="profile-card__identity">
+            <h1 class="profile-card__name" data-profile-name>@displayName</h1>
+            <p class="profile-card__subtitle" data-profile-subtitle>@email</p>
         </div>
     </div>
 
-    <div class="profile-card__rows">
-        <div class="profile-card__row">
-            <span class="profile-card__label">Program &amp; Section</span>
-            <span class="profile-card__val">Not set</span>
-        </div>
-        <div class="profile-card__row">
-            <span class="profile-card__label">Account Type</span>
-            <span class="profile-card__val">PUP Microsoft Account</span>
-        </div>
-    </div>
+    <form class="profile-create-box" data-profile-form novalidate>
+        <h2 class="profile-create-box__title">Create your profile</h2>
 
-    <form asp-controller="Account" asp-action="SignOutAccount" method="post">
+        <div class="profile-create-box__field">
+            <label class="profile-create-box__label" for="profile-name">Name:</label>
+            <input id="profile-name"
+                   name="name"
+                   type="text"
+                   class="profile-create-box__input"
+                   placeholder="e.g. Juan Dela Cruz"
+                   required />
+        </div>
+
+        <div class="profile-create-box__field">
+            <label class="profile-create-box__label" for="profile-program">Program:</label>
+            <input id="profile-program"
+                   name="program"
+                   type="text"
+                   class="profile-create-box__input"
+                   placeholder="e.g. BSCS"
+                   required />
+        </div>
+
+        <div class="profile-create-box__field">
+            <label class="profile-create-box__label" for="profile-section">Section:</label>
+            <input id="profile-section"
+                   name="section"
+                   type="text"
+                   class="profile-create-box__input"
+                   placeholder="e.g. 2-3"
+                   required />
+        </div>
+
+        <p class="profile-create-box__error" data-profile-error hidden></p>
+
+        <button type="submit" class="profile-save">Save Profile</button>
+    </form>
+
+    <form asp-controller="Account" asp-action="SignOutAccount" method="post" data-signout-form>
         <button type="submit" class="profile-signout">Sign out</button>
     </form>
 </section>
+
+@section Scripts {
+    <script src="~/js/profile.js" asp-append-version="true"></script>
+}
