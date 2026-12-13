@@ -1,22 +1,91 @@
-﻿@using System.Security.Claims
-@{
+﻿@{
+    Layout = "_AppLayout";
     ViewData["Title"] = "Dashboard";
-    var displayName = User.FindFirstValue("name") ?? User.Identity?.Name ?? "PUP Student";
-    var email = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("preferred_username") ?? "";
 }
 
-<div class="container py-4" style="max-width: 480px;">
-    <div class="card border-dark rounded-4 p-4">
-        <h1 class="h5 fw-bold mb-2">Welcome, @displayName</h1>
-        @if (!string.IsNullOrWhiteSpace(email))
-        {
-            <p class="text-muted small mb-4">Signed in with @email</p>
-        }
+<section class="dash-summary" aria-label="Schedule summary">
+    <div class="dash-summary__col">
+        <p class="dash-summary__line">Program &amp; Section: <span class="dash-summary__value">—</span></p>
+        <p class="dash-summary__line">Upcoming class at <span class="dash-summary__value">—</span></p>
+        <p class="dash-summary__line">Room: <span class="dash-summary__value" data-selected-room>—</span></p>
+    </div>
 
-        <form asp-controller="Account" asp-action="SignOutAccount" method="post">
-            <button type="submit" class="btn w-100 rounded-pill text-white fw-semibold" style="background-color: #780000;">
-                Sign out
-            </button>
-        </form>
+    <div class="dash-summary__divider" aria-hidden="true"></div>
+
+    <div class="dash-summary__col">
+        <p class="dash-summary__right-title">South Wing · 5th Floor</p>
+        <p class="dash-summary__right-text">Tap a green room</p>
+    </div>
+</section>
+
+<section class="floor-card" aria-label="5th Floor Room Map">
+    <div class="floor-map" role="region" aria-label="Interactive floorplan">
+        <button type="button" class="floor-room room-s511" data-room-id="S511" data-status="vacant" aria-label="Room S511, Vacant">
+            <span>S511</span>
+        </button>
+        <button type="button" class="floor-room room-s510" data-room-id="S510" data-status="vacant" aria-label="Room S510, Vacant">
+            <span>S510</span>
+        </button>
+        <button type="button" class="floor-room room-s508" data-room-id="S508" data-status="vacant" aria-label="Room S508, Vacant">
+            <span>S508</span>
+        </button>
+
+        <div class="floor-faculty faculty-top" aria-disabled="true">
+            <span>Faculty room</span>
+        </div>
+        <div class="floor-faculty floor-faculty--vertical faculty-side" aria-disabled="true">
+            <span>Faculty room</span>
+        </div>
+
+        <button type="button" class="floor-room floor-room--vertical room-s504" data-room-id="S504" data-status="vacant" aria-label="Room S504, Vacant">
+            <span>S504</span>
+        </button>
+
+        <div class="floor-corridor" aria-hidden="true">
+            <span>corridor</span>
+        </div>
+
+        <button type="button" class="floor-room room-s501" data-room-id="S501" data-status="vacant" aria-label="Room S501, Vacant">
+            <span>S501</span>
+        </button>
+        <button type="button" class="floor-room room-s502" data-room-id="S502" data-status="vacant" aria-label="Room S502, Vacant">
+            <span>S502</span>
+        </button>
+        <button type="button" class="floor-room room-s503" data-room-id="S503" data-status="vacant" aria-label="Room S503, Vacant">
+            <span>S503</span>
+        </button>
+    </div>
+
+    <div class="floor-legend" aria-label="Room status legend">
+        <span class="floor-legend__item">
+            <span class="floor-legend__dot floor-legend__dot--vacant" aria-hidden="true"></span>
+            Vacant
+        </span>
+        <span class="floor-legend__item">
+            <span class="floor-legend__dot floor-legend__dot--reserved" aria-hidden="true"></span>
+            Reserved
+        </span>
+        <span class="floor-legend__item">
+            <span class="floor-legend__dot floor-legend__dot--occupied" aria-hidden="true"></span>
+            Occupied
+        </span>
+    </div>
+</section>
+
+<div class="room-sheet" data-room-sheet hidden>
+    <div class="room-sheet__dialog" role="dialog" aria-modal="true" aria-labelledby="room-sheet-title">
+        <div class="room-sheet__head">
+            <h2 id="room-sheet-title" class="room-sheet__title" data-sheet-title>Room</h2>
+            <button type="button" class="room-sheet__close" data-sheet-close aria-label="Close">&times;</button>
+        </div>
+        <div class="room-sheet__meta">
+            <span class="room-sheet__badge" data-sheet-badge data-status="vacant">Vacant</span>
+            <span>5th Floor · South Wing</span>
+        </div>
+        <button type="button" class="room-sheet__action" data-sheet-action>Reserve Room</button>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}
