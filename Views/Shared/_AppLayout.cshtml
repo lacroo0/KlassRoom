@@ -1,0 +1,56 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
+    var isDashboard = string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase);
+    var isProfile = string.Equals(currentAction, "Profile", StringComparison.OrdinalIgnoreCase);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@ViewData["Title"] - KlassRoom</title>
+    <link rel="icon" type="image/png" href="~/images/logo.png" asp-append-version="true" />
+    <link rel="apple-touch-icon" href="~/images/logo.png" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+</head>
+<body class="app-body">
+    <main class="app-main">
+        @RenderBody()
+    </main>
+
+    <nav class="bottom-nav" aria-label="Primary navigation">
+        <div class="bottom-nav__inner">
+            <a asp-controller="Home"
+               asp-action="Index"
+               class="bottom-nav__item @(isDashboard ? "is-active" : "")"
+               aria-current="@(isDashboard ? "page" : null)">
+                <span class="bottom-nav__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 10.5L12 3l9 7.5" />
+                        <path d="M5.5 9.5V20a1 1 0 0 0 1 1h3.8v-5.5a1 1 0 0 1 1-1h1.4a1 1 0 0 1 1 1V21h3.8a1 1 0 0 0 1-1V9.5" />
+                    </svg>
+                </span>
+                <span class="bottom-nav__label">Dashboard</span>
+            </a>
+
+            <a asp-controller="Home"
+               asp-action="Profile"
+               class="bottom-nav__item @(isProfile ? "is-active" : "")"
+               aria-current="@(isProfile ? "page" : null)">
+                <span class="bottom-nav__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+                    </svg>
+                </span>
+                <span class="bottom-nav__label">Profile</span>
+            </a>
+        </div>
+    </nav>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

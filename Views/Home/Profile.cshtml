@@ -1,0 +1,33 @@
+@using System.Security.Claims
+@{
+    Layout = "_AppLayout";
+    ViewData["Title"] = "Profile";
+    var displayName = User.FindFirstValue("name") ?? User.Identity?.Name ?? "PUP Student";
+    var email = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("preferred_username") ?? "—";
+    var initial = !string.IsNullOrWhiteSpace(displayName) ? displayName[..1].ToUpperInvariant() : "P";
+}
+
+<section class="profile-card" aria-label="Student profile">
+    <div class="profile-card__header">
+        <div class="profile-card__avatar" aria-hidden="true">@initial</div>
+        <div>
+            <h1 class="profile-card__name">@displayName</h1>
+            <p class="profile-card__email">@email</p>
+        </div>
+    </div>
+
+    <div class="profile-card__rows">
+        <div class="profile-card__row">
+            <span class="profile-card__label">Program &amp; Section</span>
+            <span class="profile-card__val">Not set</span>
+        </div>
+        <div class="profile-card__row">
+            <span class="profile-card__label">Account Type</span>
+            <span class="profile-card__val">PUP Microsoft Account</span>
+        </div>
+    </div>
+
+    <form asp-controller="Account" asp-action="SignOutAccount" method="post">
+        <button type="submit" class="profile-signout">Sign out</button>
+    </form>
+</section>
