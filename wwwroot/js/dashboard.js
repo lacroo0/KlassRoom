@@ -1,14 +1,30 @@
 (() => {
     const rooms = Array.from(document.querySelectorAll("[data-room-id]"));
-    const sheet = document.querySelector("[data-room-sheet]");
-    if (!rooms.length || !sheet) return;
+    const modal = document.querySelector("[data-room-sheet]");
+    if (!rooms.length || !modal) return;
 
-    const titleEl = sheet.querySelector("[data-sheet-title]");
-    const badgeEl = sheet.querySelector("[data-sheet-badge]");
-    const actionBtn = sheet.querySelector("[data-sheet-action]");
-    const closeBtns = Array.from(sheet.querySelectorAll("[data-sheet-close]"));
+    const headerTitleEl = modal.querySelector("[data-modal-header-title]");
+    const closeBtns = Array.from(modal.querySelectorAll("[data-sheet-close]"));
+
+    const reserveForm = modal.querySelector("[data-reserve-form]");
+    const reserveRoomNameEl = modal.querySelector("[data-reserve-room-name]");
+    const reserveErrorEl = modal.querySelector("[data-reserve-error]");
+
+    const detailsView = modal.querySelector("[data-details-view]");
+    const detailsRoomNameEl = modal.querySelector("[data-details-room-name]");
+    const detailsBadgeEl = modal.querySelector("[data-details-badge]");
+    const detailSectionEl = modal.querySelector("[data-detail-section]");
+    const detailSubjectEl = modal.querySelector("[data-detail-subject]");
+    const detailProfessorEl = modal.querySelector("[data-detail-professor]");
+    const detailTimeEl = modal.querySelector("[data-detail-time]");
+    const detailsNoticeEl = modal.querySelector("[data-details-notice]");
+    const cancelBtn = modal.querySelector("[data-cancel-reservation]");
+
+    const summarySectionEl = document.querySelector("[data-summary-section]");
+    const summaryTimeEl = document.querySelector("[data-summary-time]");
     const selectedRoomEl = document.querySelector("[data-selected-room]");
 
+    const reservations = new Map();
     let activeRoomBtn = null;
 
     function formatStatus(status) {
@@ -17,76 +33,166 @@
         return "Vacant";
     }
 
-    function openSheet(roomBtn) {
+    function formatTime(hhmm) {
+        if (!hhmm || !hhmm.includes(":")) return hhmm || "—";
+        const [hourStr, minuteStr] = hhmm.split(":");
+        const hour24 = Number(hourStr);
+        if (Number.isNaN(hour24)) return hhmm;
+        const period = hour24 >= 12 ? "PM" : "AM";
+        const hour12 = hour24 % 12 || 12;
+        return `${hour12}:${minuteStr} ${period}`;
+    }
+
+    function showReserveError(message) {
+        if (!reserveErrorEl) return;
+        reserveErrorEl.textContent = message;
+        reserveErrorEl.hidden = !message;
+    }
+
+    function openReserveView(roomId) {
+        if (headerTitleEl) headerTitleEl.textContent = "Reserve a Room";
+        if (reserveRoomNameEl) reserveRoomNameEl.textContent = `Room ${roomId}`;
+        if (reserveForm) reserveForm.hidden = false;
+        if (detailsView) detailsView.hidden = true;
+        showReserveError("");
+    }
+
+    function openDetailsView(roomId, status) {
+        const info = reservations.get(roomId);
+        if (headerTitleEl) headerTitleEl.textContent = "Room Details";
+        if (detailsRoomNameEl) detailsRoomNameEl.textContent = `Room ${roomId}`;
+        if (detailsBadgeEl) {
+            detailsBadgeEl.textContent = formatStatus(status);
+            detailsBadgeEl.setAttribute("data-status", status);
+        }
+        if (detailSectionEl) detailSectionEl.textContent = info?.section ?? "—";
+        if (detailSubjectEl) detailSubjectEl.textContent = info?.subject ?? "—";
+        if (detailProfessorEl) detailProfessorEl.textContent = info?.professor ?? "—";
+        if (detailTimeEl) {
+            detailTimeEl.textContent = info
+                ? `${formatTime(info.startTime)} - ${formatTime(info.endTime)}`
+                : "—";
+        }
+        if (detailsNoticeEl) {
+            detailsNoticeEl.textContent =
+                status === "occupied"
+                    ? "This room is currently occupied."
+                    : "This room is currently reserved.";
+        }
+        if (cancelBtn) cancelBtn.hidden = status !== "reserved";
+        if (reserveForm) reserveForm.hidden = true;
+        if (detailsView) detailsView.hidden = false;
+    }
+
+    function openModal(roomBtn) {
         activeRoomBtn = roomBtn;
         const roomId = roomBtn.getAttribute("data-room-id") ?? "";
         const status = roomBtn.getAttribute("data-status") ?? "vacant";
 
-        if (titleEl) titleEl.textContent = `Room ${roomId}`;
-        if (badgeEl) {
-            badgeEl.textContent = formatStatus(status);
-            badgeEl.setAttribute("data-status", status);
-        }
-        if (actionBtn) {
-            if (status === "vacant") {
-                actionBtn.textContent = `Reserve ${roomId}`;
-                actionBtn.hidden = false;
-            } else if (status === "reserved") {
-                actionBtn.textContent = `Cancel reservation`;
-                actionBtn.hidden = false;
-            } else {
-                actionBtn.hidden = true;
-            }
+        if (status === "vacant") {
+            openReserveView(roomId);
+        } else {
+            openDetailsView(roomId, status);
         }
 
-        sheet.hidden = false;
+        modal.hidden = false;
         document.body.style.overflow = "hidden";
     }
 
-    function closeSheet() {
-        sheet.hidden = true;
+    function closeModal() {
+        modal.hidden = true;
         document.body.style.overflow = "";
         activeRoomBtn = null;
+        showReserveError("");
     }
 
-    rooms.forEach((btn) => {
-        btn.addEventListener("click", () => openSheet(btn));
-    });
-
-    function syncSelectedRooms() {
-        if (!selectedRoomEl) return;
-        const reservedIds = rooms
+    function syncSummary() {
+        const reservedRooms = rooms
             .filter((btn) => btn.getAttribute("data-status") === "reserved")
             .map((btn) => btn.getAttribute("data-room-id"))
             .filter(Boolean);
 
-        selectedRoomEl.textContent = reservedIds.length ? reservedIds.join(", ") : "—";
+        if (selectedRoomEl) {
+            selectedRoomEl.textContent = reservedRooms.join(", ");
+        }
+
+        const latestId = reservedRooms[reservedRooms.length - 1];
+        const latestInfo = latestId ? reservations.get(latestId) : null;
+
+        if (summarySectionEl) {
+            summarySectionEl.textContent = latestInfo ? latestInfo.section : "";
+        }
+        if (summaryTimeEl) {
+            summaryTimeEl.textContent = latestInfo
+                ? `${formatTime(latestInfo.startTime)} - ${formatTime(latestInfo.endTime)}`
+                : "";
+        }
     }
 
-    if (actionBtn) {
-        actionBtn.addEventListener("click", () => {
+    rooms.forEach((btn) => {
+        btn.addEventListener("click", () => openModal(btn));
+    });
+
+    if (reserveForm) {
+        reserveForm.addEventListener("submit", (event) => {
+            event.preventDefault();
             if (!activeRoomBtn) return;
+
+            const formData = new FormData(reserveForm);
+            const section = String(formData.get("section") ?? "").trim();
+            const professor = String(formData.get("professor") ?? "").trim();
+            const subject = String(formData.get("subject") ?? "").trim();
+            const startTime = String(formData.get("startTime") ?? "").trim();
+            const endTime = String(formData.get("endTime") ?? "").trim();
+
+            if (!section || !professor || !subject || !startTime || !endTime) {
+                showReserveError("Please complete all reservation details.");
+                return;
+            }
+
+            if (startTime < "05:00" || endTime > "21:00") {
+                showReserveError("Reservations are only allowed between 5:00 AM and 9:00 PM.");
+                return;
+            }
+
+            if (endTime <= startTime) {
+                showReserveError("End Time must be later than Start Time.");
+                return;
+            }
+
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
-            const current = activeRoomBtn.getAttribute("data-status") ?? "vacant";
-            const next = current === "vacant" ? "reserved" : "vacant";
+            reservations.set(roomId, { section, professor, subject, startTime, endTime });
 
-            activeRoomBtn.setAttribute("data-status", next);
-            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, ${formatStatus(next)}`);
-            syncSelectedRooms();
-
-            closeSheet();
+            activeRoomBtn.setAttribute("data-status", "reserved");
+            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Reserved`);
+            syncSummary();
+            reserveForm.reset();
+            closeModal();
         });
     }
 
-    closeBtns.forEach((btn) => btn.addEventListener("click", closeSheet));
+    if (cancelBtn) {
+        cancelBtn.addEventListener("click", () => {
+            if (!activeRoomBtn) return;
+            const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
+            reservations.delete(roomId);
 
-    sheet.addEventListener("click", (event) => {
-        if (event.target === sheet) closeSheet();
+            activeRoomBtn.setAttribute("data-status", "vacant");
+            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Vacant`);
+            syncSummary();
+            closeModal();
+        });
+    }
+
+    closeBtns.forEach((btn) => btn.addEventListener("click", closeModal));
+
+    modal.addEventListener("click", (event) => {
+        if (event.target === modal) closeModal();
     });
 
     document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !sheet.hidden) {
-            closeSheet();
+        if (event.key === "Escape" && !modal.hidden) {
+            closeModal();
         }
     });
 })();

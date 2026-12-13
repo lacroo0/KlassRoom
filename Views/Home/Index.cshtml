@@ -5,21 +5,23 @@
 
 <section class="dash-summary" aria-label="Schedule summary">
     <div class="dash-summary__col">
-        <p class="dash-summary__line">Program &amp; Section: <span class="dash-summary__value">—</span></p>
-        <p class="dash-summary__line">Upcoming class at <span class="dash-summary__value">—</span></p>
-        <p class="dash-summary__line">Room: <span class="dash-summary__value" data-selected-room>—</span></p>
+        <p class="dash-summary__line">Program &amp; Section:</p>
+        <p class="dash-summary__line">Upcoming class at:</p>
+        <p class="dash-summary__line">Room:</p>
     </div>
 
     <div class="dash-summary__divider" aria-hidden="true"></div>
 
     <div class="dash-summary__col">
-        <p class="dash-summary__right-title">South Wing · 5th Floor</p>
-        <p class="dash-summary__right-text">Tap a green room</p>
+        <p class="dash-summary__line dash-summary__value" data-summary-section></p>
+        <p class="dash-summary__line dash-summary__value" data-summary-time></p>
+        <p class="dash-summary__line dash-summary__value" data-selected-room></p>
     </div>
 </section>
 
 <section class="floor-card" aria-label="5th Floor Room Map">
     <div class="floor-map" role="region" aria-label="Interactive floorplan">
+        <!-- Top row rooms -->
         <button type="button" class="floor-room room-s511" data-room-id="S511" data-status="vacant" aria-label="Room S511, Vacant">
             <span>S511</span>
         </button>
@@ -37,23 +39,65 @@
             <span>Faculty room</span>
         </div>
 
+        <!-- Center courtyard / island block -->
+        <div class="floor-center-block" aria-hidden="true"></div>
+
+        <!-- Left corridor L-bend walls & label -->
+        <div class="floor-corridor-lip" aria-hidden="true"></div>
+        <div class="floor-corridor-right" aria-hidden="true"></div>
+        <div class="floor-corridor" aria-hidden="true">
+            <span class="floor-corridor__label">corridor</span>
+        </div>
+
+        <!-- Walkway dotted arrows -->
+        <span class="floor-arrow floor-arrow--up arrow-corridor-top" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+        <span class="floor-arrow floor-arrow--up arrow-corridor-mid" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+        <span class="floor-arrow floor-arrow--up arrow-corridor-bot" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+
+        <span class="floor-arrow floor-arrow--right arrow-top-left" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+        <span class="floor-arrow floor-arrow--right arrow-top-right" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+
+        <span class="floor-arrow floor-arrow--down arrow-right-top" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+        <span class="floor-arrow floor-arrow--up arrow-right-bot" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+
+        <span class="floor-arrow floor-arrow--right arrow-bot-left" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+        <span class="floor-arrow floor-arrow--right arrow-bot-right" aria-hidden="true">
+            <svg viewBox="0 0 28 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="6" x2="24" y2="6" stroke-dasharray="1.5 3" /><polyline points="20,2 25,6 20,10" /></svg>
+        </span>
+
+        <!-- Right side room -->
         <button type="button" class="floor-room floor-room--vertical room-s504" data-room-id="S504" data-status="vacant" aria-label="Room S504, Vacant">
             <span>S504</span>
         </button>
 
-        <div class="floor-corridor" aria-hidden="true">
-            <span>corridor</span>
+        <!-- Bottom row rooms (S501, S502, S503) -->
+        <div class="floor-bottom-rooms">
+            <button type="button" class="floor-room room-s501" data-room-id="S501" data-status="vacant" aria-label="Room S501, Vacant">
+                <span>S501</span>
+            </button>
+            <button type="button" class="floor-room room-s502" data-room-id="S502" data-status="vacant" aria-label="Room S502, Vacant">
+                <span>S502</span>
+            </button>
+            <button type="button" class="floor-room room-s503" data-room-id="S503" data-status="vacant" aria-label="Room S503, Vacant">
+                <span>S503</span>
+            </button>
         </div>
-
-        <button type="button" class="floor-room room-s501" data-room-id="S501" data-status="vacant" aria-label="Room S501, Vacant">
-            <span>S501</span>
-        </button>
-        <button type="button" class="floor-room room-s502" data-room-id="S502" data-status="vacant" aria-label="Room S502, Vacant">
-            <span>S502</span>
-        </button>
-        <button type="button" class="floor-room room-s503" data-room-id="S503" data-status="vacant" aria-label="Room S503, Vacant">
-            <span>S503</span>
-        </button>
     </div>
 
     <div class="floor-legend" aria-label="Room status legend">
@@ -72,17 +116,179 @@
     </div>
 </section>
 
-<div class="room-sheet" data-room-sheet hidden>
-    <div class="room-sheet__dialog" role="dialog" aria-modal="true" aria-labelledby="room-sheet-title">
-        <div class="room-sheet__head">
-            <h2 id="room-sheet-title" class="room-sheet__title" data-sheet-title>Room</h2>
-            <button type="button" class="room-sheet__close" data-sheet-close aria-label="Close">&times;</button>
+<div class="room-modal" data-room-sheet hidden>
+    <div class="room-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
+        <div class="room-modal__header">
+            <button type="button" class="room-modal__back" data-sheet-close aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12" />
+                    <polyline points="12 19 5 12 12 5" />
+                </svg>
+            </button>
+            <h2 id="room-modal-title" class="room-modal__header-title" data-modal-header-title>Reserve a Room</h2>
+            <button type="button" class="room-modal__close" data-sheet-close aria-label="Close">&times;</button>
         </div>
-        <div class="room-sheet__meta">
-            <span class="room-sheet__badge" data-sheet-badge data-status="vacant">Vacant</span>
-            <span>5th Floor · South Wing</span>
+
+        <!-- Reserve a Room view (vacant room selected) -->
+        <form class="room-modal__body" data-reserve-form novalidate>
+            <div class="room-modal__summary-card">
+                <div>
+                    <p class="room-modal__room-name" data-reserve-room-name>Room S511</p>
+                    <p class="room-modal__room-loc">South Wing, 5th Floor</p>
+                </div>
+                <span class="room-modal__badge" data-status="vacant">Vacant</span>
+            </div>
+
+            <div class="room-form__field">
+                <label class="room-form__label" for="reserve-section">Section</label>
+                <input id="reserve-section"
+                       name="section"
+                       type="text"
+                       class="room-form__control"
+                       placeholder="e.g. BSCS 2-3"
+                       required />
+            </div>
+
+            <div class="room-form__field">
+                <label class="room-form__label" for="reserve-professor">Professor</label>
+                <input id="reserve-professor"
+                       name="professor"
+                       type="text"
+                       class="room-form__control"
+                       placeholder="e.g. Prof. Marie Santos"
+                       required />
+            </div>
+
+            <div class="room-form__field">
+                <label class="room-form__label" for="reserve-subject">Subject Code / Name</label>
+                <input id="reserve-subject"
+                       name="subject"
+                       type="text"
+                       class="room-form__control"
+                       placeholder="CS101 - Introduction to CS"
+                       required />
+            </div>
+
+            <div class="room-form__row">
+                <div class="room-form__field">
+                    <label class="room-form__label" for="reserve-start">Start Time</label>
+                    <input id="reserve-start" name="startTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                </div>
+
+                <div class="room-form__field">
+                    <label class="room-form__label" for="reserve-end">End Time</label>
+                    <input id="reserve-end" name="endTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                </div>
+            </div>
+
+            <p class="room-form__error" data-reserve-error hidden></p>
+
+            <div class="room-modal__notice">
+                <span class="room-modal__notice-icon" aria-hidden="true">!</span>
+                <span>Reservations can be made up to 24 hours in advance.</span>
+            </div>
+
+            <button type="submit" class="room-modal__primary-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12" />
+                </svg>
+                <span>Confirm Reservation</span>
+            </button>
+        </form>
+
+        <!-- Room Details view (reserved / occupied room selected) -->
+        <div class="room-modal__body" data-details-view hidden>
+            <div class="room-details__title-row">
+                <h3 class="room-details__room-title" data-details-room-name>Room S511</h3>
+                <span class="room-modal__badge" data-details-badge data-status="reserved">Reserved</span>
+            </div>
+
+            <div class="room-details__list">
+                <div class="room-details__item">
+                    <span class="room-details__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                            <circle cx="9" cy="7" r="4" />
+                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                    </span>
+                    <div class="room-details__text">
+                        <span class="room-details__label">Section</span>
+                        <span class="room-details__value" data-detail-section>—</span>
+                    </div>
+                </div>
+
+                <div class="room-details__item">
+                    <span class="room-details__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                        </svg>
+                    </span>
+                    <div class="room-details__text">
+                        <span class="room-details__label">Subject</span>
+                        <span class="room-details__value" data-detail-subject>—</span>
+                    </div>
+                </div>
+
+                <div class="room-details__item">
+                    <span class="room-details__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </span>
+                    <div class="room-details__text">
+                        <span class="room-details__label">Professor</span>
+                        <span class="room-details__value" data-detail-professor>—</span>
+                    </div>
+                </div>
+
+                <div class="room-details__item">
+                    <span class="room-details__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                    </span>
+                    <div class="room-details__text">
+                        <span class="room-details__label">Time</span>
+                        <span class="room-details__value" data-detail-time>—</span>
+                    </div>
+                </div>
+
+                <div class="room-details__item">
+                    <span class="room-details__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                    </span>
+                    <div class="room-details__text">
+                        <span class="room-details__label">Location</span>
+                        <span class="room-details__value">South Wing, 5th Floor</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="room-modal__notice">
+                <span class="room-modal__notice-icon" aria-hidden="true">!</span>
+                <span data-details-notice>This room is currently reserved.</span>
+            </div>
+
+            <button type="button" class="room-modal__primary-btn" data-cancel-reservation>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                    <line x1="10" y1="14" x2="14" y2="18" />
+                    <line x1="14" y1="14" x2="10" y2="18" />
+                </svg>
+                <span>Cancel Reservation</span>
+            </button>
         </div>
-        <button type="button" class="room-sheet__action" data-sheet-action>Reserve Room</button>
     </div>
 </div>
 

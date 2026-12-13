@@ -17,6 +17,17 @@
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
 <body class="app-body">
+    <header class="app-header">
+        <a asp-controller="Home" asp-action="Index" class="app-header__brand" aria-label="KlassRoom">
+            <img src="~/images/logo.png"
+                 asp-append-version="true"
+                 alt=""
+                 width="27"
+                 height="27"
+                 class="app-header__logo" /><span class="app-header__wordmark">lassRoom</span>
+        </a>
+    </header>
+
     <main class="app-main">
         @RenderBody()
     </main>
