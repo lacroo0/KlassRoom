@@ -1,6 +1,11 @@
 @{
     Layout = "_AuthLayout";
     ViewData["Title"] = "Sign in";
+    var activeMode = string.Equals(ViewData["AuthMode"] as string, "signup", StringComparison.OrdinalIgnoreCase)
+        ? "signup"
+        : "signin";
+    var isSignUp = activeMode == "signup";
+    var authError = ViewData["AuthError"] as string;
 }
 
 <section class="auth-shell" aria-label="KlassRoom authentication">
@@ -14,36 +19,45 @@
     <div class="auth-card">
         <div class="auth-toggle"
              data-auth-toggle
-             data-active="signin"
+             data-active="@activeMode"
              role="tablist"
              aria-label="Authentication mode">
             <span class="auth-toggle__indicator" aria-hidden="true"></span>
             <button type="button"
                     id="tab-signin"
-                    class="auth-toggle__btn is-active"
+                    class="auth-toggle__btn @(!isSignUp ? "is-active" : "")"
                     data-auth-tab="signin"
                     role="tab"
-                    aria-selected="true"
+                    tabindex="@(!isSignUp ? "0" : "-1")"
+                    aria-selected="@(!isSignUp ? "true" : "false")"
                     aria-controls="panel-signin">
                 Sign in
             </button>
             <button type="button"
                     id="tab-signup"
-                    class="auth-toggle__btn"
+                    class="auth-toggle__btn @(isSignUp ? "is-active" : "")"
                     data-auth-tab="signup"
                     role="tab"
-                    tabindex="-1"
-                    aria-selected="false"
+                    tabindex="@(isSignUp ? "0" : "-1")"
+                    aria-selected="@(isSignUp ? "true" : "false")"
                     aria-controls="panel-signup">
                 Sign up
             </button>
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(authError))
+        {
+            <div class="auth-alert" role="alert">
+                @authError
+            </div>
+        }
+
         <div id="panel-signin"
              class="auth-panel"
              data-auth-panel="signin"
              role="tabpanel"
-             aria-labelledby="tab-signin">
+             aria-labelledby="tab-signin"
+             hidden="@isSignUp">
             <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
                 <input type="hidden" name="mode" value="signin" />
                 <button type="submit" class="auth-ms-btn">
@@ -65,7 +79,7 @@
              data-auth-panel="signup"
              role="tabpanel"
              aria-labelledby="tab-signup"
-             hidden>
+             hidden="@(!isSignUp)">
             <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
                 <input type="hidden" name="mode" value="signup" />
                 <button type="submit" class="auth-ms-btn">

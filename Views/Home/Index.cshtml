@@ -1,8 +1,22 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@using System.Security.Claims
+@{
+    ViewData["Title"] = "Dashboard";
+    var displayName = User.FindFirstValue("name") ?? User.Identity?.Name ?? "PUP Student";
+    var email = User.FindFirstValue(ClaimTypes.Email) ?? User.FindFirstValue("preferred_username") ?? "";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="container py-4" style="max-width: 480px;">
+    <div class="card border-dark rounded-4 p-4">
+        <h1 class="h5 fw-bold mb-2">Welcome, @displayName</h1>
+        @if (!string.IsNullOrWhiteSpace(email))
+        {
+            <p class="text-muted small mb-4">Signed in with @email</p>
+        }
+
+        <form asp-controller="Account" asp-action="SignOutAccount" method="post">
+            <button type="submit" class="btn w-100 rounded-pill text-white fw-semibold" style="background-color: #780000;">
+                Sign out
+            </button>
+        </form>
+    </div>
 </div>
