@@ -1,0 +1,264 @@
+:root {
+    --kr-maroon: #780000;
+    --kr-maroon-dark: #5e0000;
+    --kr-ink: #141414;
+    --kr-border: #1a1a1a;
+    --kr-surface: #ffffff;
+    --kr-radius-card: clamp(18px, 4.5vw, 22px);
+    --kr-radius-pill: 9999px;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    width: 100%;
+    background-color: var(--kr-surface);
+    color: var(--kr-ink);
+    font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+}
+
+.auth-viewport {
+    min-height: 100vh;
+    min-height: 100dvh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding:
+        max(clamp(16px, 4vh, 32px), env(safe-area-inset-top))
+        max(clamp(14px, 5vw, 28px), env(safe-area-inset-right))
+        max(clamp(16px, 4vh, 32px), env(safe-area-inset-bottom))
+        max(clamp(14px, 5vw, 28px), env(safe-area-inset-left));
+}
+
+.auth-shell {
+    width: 100%;
+    max-width: 360px;
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Centered brand logo above the card */
+.auth-logo-slot {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: clamp(20px, 4.5vh, 34px);
+}
+
+.auth-logo-slot:empty {
+    display: none;
+}
+
+.auth-logo {
+    display: block;
+    width: clamp(84px, 27vw, 130px);
+    max-width: 100%;
+    max-height: 18dvh;
+    height: auto;
+    object-fit: contain;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.auth-card {
+    width: 100%;
+    background-color: var(--kr-surface);
+    border: 1.5px solid var(--kr-border);
+    border-radius: var(--kr-radius-card);
+    padding: clamp(20px, 5.5vw, 26px) clamp(16px, 5vw, 24px) clamp(24px, 6.5vw, 32px);
+}
+
+/* Sign in / Sign up pill toggle */
+.auth-toggle {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(100%, 226px);
+    height: clamp(34px, 9vw, 38px);
+    margin: 0 auto clamp(20px, 5.5vw, 28px);
+    background-color: var(--kr-maroon);
+    box-shadow: inset 0 0 0 1.5px var(--kr-maroon-dark);
+    border-radius: var(--kr-radius-pill);
+    padding: 0;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.auth-toggle__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 50%;
+    height: 100%;
+    background-color: var(--kr-surface);
+    border: 1.5px solid var(--kr-maroon-dark);
+    border-radius: var(--kr-radius-pill);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.auth-toggle[data-active="signup"] .auth-toggle__indicator {
+    transform: translateX(100%);
+}
+
+.auth-toggle__btn {
+    position: relative;
+    z-index: 2;
+    appearance: none;
+    background: transparent;
+    border: 0;
+    margin: 0;
+    padding: 0 10px;
+    height: 100%;
+    font-family: inherit;
+    font-size: clamp(11.5px, 3.2vw, 13px);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    color: #ffffff;
+    cursor: pointer;
+    transition: color 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.auth-toggle__btn.is-active {
+    color: var(--kr-ink);
+}
+
+.auth-toggle__btn:focus-visible {
+    outline: 2px solid var(--kr-maroon);
+    outline-offset: -3px;
+    border-radius: var(--kr-radius-pill);
+}
+
+/* Panels & Microsoft CTA button */
+.auth-panel[hidden] {
+    display: none;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+}
+
+.auth-ms-btn {
+    width: 100%;
+    min-height: 46px;
+    height: clamp(46px, 12vw, 50px);
+    padding: 0 clamp(14px, 4vw, 20px);
+    border: 0;
+    border-radius: var(--kr-radius-pill);
+    background-color: var(--kr-maroon);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: clamp(12px, 3.3vw, 13.5px);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 2.4vw, 11px);
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.auth-ms-btn:hover {
+    background-color: var(--kr-maroon-dark);
+}
+
+.auth-ms-btn:active {
+    transform: scale(0.985);
+}
+
+.auth-ms-btn:focus-visible {
+    outline: 2px solid var(--kr-maroon);
+    outline-offset: 2px;
+}
+
+.auth-ms-btn__icon {
+    flex-shrink: 0;
+    width: clamp(17px, 4.6vw, 20px);
+    height: clamp(17px, 4.6vw, 20px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.auth-ms-btn__icon svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.auth-ms-btn__label {
+    white-space: nowrap;
+}
+
+/* Compact vertical rhythm for phone landscape or short viewports */
+@media (max-height: 460px) {
+    .auth-viewport {
+        padding-top: max(12px, env(safe-area-inset-top));
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+
+    .auth-logo-slot {
+        margin-bottom: 12px;
+    }
+
+    .auth-logo {
+        max-height: 60px;
+    }
+
+    .auth-card {
+        padding: 16px 18px 20px;
+    }
+
+    .auth-toggle {
+        margin-bottom: 16px;
+    }
+}
+
+/* Tablet and desktop scaling */
+@media (min-width: 640px) {
+    .auth-shell {
+        max-width: 390px;
+    }
+
+    .auth-card {
+        padding: 26px 26px 32px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .auth-shell {
+        max-width: 400px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-toggle__indicator,
+    .auth-toggle__btn,
+    .auth-ms-btn {
+        transition: none;
+    }
+}

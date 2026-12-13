@@ -1,0 +1,89 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Sign in";
+}
+
+<section class="auth-shell" aria-label="KlassRoom authentication">
+    <div class="auth-logo-slot">
+        <img src="~/images/logo.png"
+             asp-append-version="true"
+             alt="KlassRoom"
+             class="auth-logo" />
+    </div>
+
+    <div class="auth-card">
+        <div class="auth-toggle"
+             data-auth-toggle
+             data-active="signin"
+             role="tablist"
+             aria-label="Authentication mode">
+            <span class="auth-toggle__indicator" aria-hidden="true"></span>
+            <button type="button"
+                    id="tab-signin"
+                    class="auth-toggle__btn is-active"
+                    data-auth-tab="signin"
+                    role="tab"
+                    aria-selected="true"
+                    aria-controls="panel-signin">
+                Sign in
+            </button>
+            <button type="button"
+                    id="tab-signup"
+                    class="auth-toggle__btn"
+                    data-auth-tab="signup"
+                    role="tab"
+                    tabindex="-1"
+                    aria-selected="false"
+                    aria-controls="panel-signup">
+                Sign up
+            </button>
+        </div>
+
+        <div id="panel-signin"
+             class="auth-panel"
+             data-auth-panel="signin"
+             role="tabpanel"
+             aria-labelledby="tab-signin">
+            <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
+                <input type="hidden" name="mode" value="signin" />
+                <button type="submit" class="auth-ms-btn">
+                    <span class="auth-ms-btn__icon" aria-hidden="true">
+                        <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="0" y="0" width="9.8" height="9.8" fill="#F25022" />
+                            <rect x="11.2" y="0" width="9.8" height="9.8" fill="#7FBA00" />
+                            <rect x="0" y="11.2" width="9.8" height="9.8" fill="#00A4EF" />
+                            <rect x="11.2" y="11.2" width="9.8" height="9.8" fill="#FFB900" />
+                        </svg>
+                    </span>
+                    <span class="auth-ms-btn__label">Sign in with Microsoft</span>
+                </button>
+            </form>
+        </div>
+
+        <div id="panel-signup"
+             class="auth-panel"
+             data-auth-panel="signup"
+             role="tabpanel"
+             aria-labelledby="tab-signup"
+             hidden>
+            <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
+                <input type="hidden" name="mode" value="signup" />
+                <button type="submit" class="auth-ms-btn">
+                    <span class="auth-ms-btn__icon" aria-hidden="true">
+                        <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <rect x="0" y="0" width="9.8" height="9.8" fill="#F25022" />
+                            <rect x="11.2" y="0" width="9.8" height="9.8" fill="#7FBA00" />
+                            <rect x="0" y="11.2" width="9.8" height="9.8" fill="#00A4EF" />
+                            <rect x="11.2" y="11.2" width="9.8" height="9.8" fill="#FFB900" />
+                        </svg>
+                    </span>
+                    <span class="auth-ms-btn__label">Sign up with Microsoft</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</section>
+
+@section Scripts {
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+}
