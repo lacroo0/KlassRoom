@@ -8,10 +8,21 @@
     <link rel="apple-touch-icon" href="~/images/logo.png" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Montserrat:wght@800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
 </head>
 <body class="auth-body">
+    <header class="app-header">
+        <a asp-controller="Account" asp-action="Login" class="app-header__brand" aria-label="KlassRoom">
+            <img src="~/images/logo.png"
+                 asp-append-version="true"
+                 alt=""
+                 width="27"
+                 height="27"
+                 class="app-header__logo" /><span class="app-header__wordmark">lassRoom</span>
+        </a>
+    </header>
+
     <main class="auth-viewport">
         @RenderBody()
     </main>

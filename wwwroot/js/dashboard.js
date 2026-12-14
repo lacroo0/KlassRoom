@@ -23,6 +23,8 @@
     const summarySectionEl = document.querySelector("[data-summary-section]");
     const summaryTimeEl = document.querySelector("[data-summary-time]");
     const selectedRoomEl = document.querySelector("[data-selected-room]");
+    const logsListEl = document.querySelector("[data-reservation-logs]");
+    const profileAlertEl = document.querySelector("[data-profile-alert]");
 
     const reservations = new Map();
     let activeRoomBtn = null;
@@ -154,6 +156,9 @@
 
     function syncSummary() {
         const profile = getProfile();
+        if (profileAlertEl) {
+            profileAlertEl.hidden = Boolean(profile);
+        }
         const matchingReservations = rooms
             .filter((btn) => btn.getAttribute("data-status") === "reserved")
             .map((btn) => {
@@ -217,9 +222,58 @@
             activeRoomBtn.setAttribute("data-status", "reserved");
             activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Reserved`);
             syncSummary();
+            appendReservationLog(section, roomId, startTime, endTime);
             reserveForm.reset();
             closeModal();
         });
+    }
+
+    function formatTime12h(time24) {
+        const [hStr, mStr] = time24.split(":");
+        const h = Number(hStr);
+        if (Number.isNaN(h)) return time24;
+        const suffix = h >= 12 ? "pm" : "am";
+        const hour12 = h % 12 || 12;
+        return `${hour12}:${mStr} ${suffix}`;
+    }
+
+    function appendReservationLog(section, roomId, startTime, endTime) {
+        if (!logsListEl) return;
+
+        const now = new Date();
+        const nowHours = now.getHours();
+        const nowMinutes = String(now.getMinutes()).padStart(2, "0");
+        const nowSuffix = nowHours >= 12 ? "pm" : "am";
+        const nowTime = `${nowHours % 12 || 12}:${nowMinutes} ${nowSuffix}`;
+
+        const li = document.createElement("li");
+        li.className = "dash-logs__item";
+
+        const makeSpan = (cls, text) => {
+            const span = document.createElement("span");
+            span.className = cls;
+            span.textContent = text;
+            return span;
+        };
+
+        li.append(
+            makeSpan("log-time", nowTime),
+            " ",
+            makeSpan("log-section", section),
+            " ",
+            makeSpan("log-desc", "reserved a room at"),
+            " ",
+            makeSpan("log-room", `room ${roomId}`),
+            " ",
+            makeSpan("log-desc", "from"),
+            " ",
+            makeSpan("log-window", `${formatTime12h(startTime)} to ${formatTime12h(endTime)}`)
+        );
+
+        logsListEl.append(li);
+        if (logsListEl.parentElement) {
+            logsListEl.parentElement.scrollTop = logsListEl.parentElement.scrollHeight;
+        }
     }
 
     if (cancelBtn) {

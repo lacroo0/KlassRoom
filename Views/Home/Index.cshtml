@@ -3,7 +3,9 @@
     ViewData["Title"] = "Dashboard";
 }
 
-<section class="dash-summary" aria-label="Schedule summary">
+<section class="dash-summary" aria-label="Class Information">
+    <h2 class="dash-summary__title">Class Information</h2>
+
     <div class="dash-summary__col">
         <p class="dash-summary__line">Program &amp; Section:</p>
         <p class="dash-summary__line">Upcoming class at:</p>
@@ -19,7 +21,13 @@
     </div>
 </section>
 
+<div class="dash-alert" data-profile-alert role="note">
+    <span class="dash-alert__icon" aria-hidden="true">!</span>
+    <span class="dash-alert__text">Set up your profile to track your section's room reservations.</span>
+</div>
+
 <section class="floor-card" aria-label="5th Floor Room Map">
+    <h2 class="floor-card__title">Reserve a room</h2>
     <div class="floor-map" role="region" aria-label="Interactive floorplan">
         <!-- Top row rooms -->
         <button type="button" class="floor-room room-s511" data-room-id="S511" data-status="vacant" aria-label="Room S511, Vacant">
@@ -116,6 +124,10 @@
     </div>
 </section>
 
+<section class="dash-logs" aria-label="Reservation logs">
+    <ul class="dash-logs__list" data-reservation-logs></ul>
+</section>
+
 <div class="room-modal" data-room-sheet hidden>
     <div class="room-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
         <div class="room-modal__header">
@@ -140,7 +152,7 @@
             </div>
 
             <div class="room-form__field">
-                <label class="room-form__label" for="reserve-section">Section</label>
+                <label class="room-form__label" for="reserve-section">Course, Year &amp; Section</label>
                 <input id="reserve-section"
                        name="section"
                        type="text"
@@ -214,7 +226,7 @@
                         </svg>
                     </span>
                     <div class="room-details__text">
-                        <span class="room-details__label">Section</span>
+                        <span class="room-details__label">Course, Year &amp; Section</span>
                         <span class="room-details__value" data-detail-section>—</span>
                     </div>
                 </div>
