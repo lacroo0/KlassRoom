@@ -492,11 +492,8 @@ body {
 }
 
 .faculty-top {
-    margin-left: -1.5px;
-}
-
-.faculty-side {
-    margin-left: -1.5px;
+    border-left: none;
+    border-right: none;
 }
 
 .room-s504 {
@@ -698,6 +695,7 @@ body {
 }
 
 .room-form__field {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 5px;
@@ -705,7 +703,7 @@ body {
 
 .room-form__row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
 }
 
@@ -717,6 +715,8 @@ body {
 
 .room-form__control {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     height: 38px;
     padding: 0 11px;
     border: 1px solid #cfcfcf;
