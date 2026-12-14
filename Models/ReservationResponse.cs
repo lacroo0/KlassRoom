@@ -1,7 +1,7 @@
 namespace KlassRoom.Models
 {
     public sealed record ReservationResponse(
-        int Id,
+        Guid Id,
         string RoomCode,
         string ProgramAndSection,
         string Professor,

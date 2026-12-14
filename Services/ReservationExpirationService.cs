@@ -1,34 +1,29 @@
-using System.Data.Common;
-using KlassRoom.Data;
-using Microsoft.EntityFrameworkCore;
+using Google;
 
 namespace KlassRoom.Services
 {
     public sealed class ReservationExpirationService : BackgroundService
     {
-        private readonly IServiceScopeFactory _scopeFactory;
+        private readonly IReservationStore _reservationStore;
         private readonly ILogger<ReservationExpirationService> _logger;
 
         public ReservationExpirationService(
-            IServiceScopeFactory scopeFactory,
+            IReservationStore reservationStore,
             ILogger<ReservationExpirationService> logger)
         {
-            _scopeFactory = scopeFactory;
+            _reservationStore = reservationStore;
             _logger = logger;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(10));
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
 
             do
             {
                 try
                 {
-                    await using var scope = _scopeFactory.CreateAsyncScope();
-                    var dbContext = scope.ServiceProvider.GetRequiredService<KlassRoomDbContext>();
-                    var deleted = await ReservationMaintenance.DeleteExpiredAsync(
-                        dbContext,
+                    var deleted = await _reservationStore.DeleteExpiredReservationsAsync(
                         DateTime.Now,
                         stoppingToken);
                     if (deleted > 0)
@@ -36,9 +31,17 @@ namespace KlassRoom.Services
                         _logger.LogInformation("Removed {Count} expired room reservation(s).", deleted);
                     }
                 }
-                catch (DbException exception)
+                catch (GoogleApiException exception)
                 {
                     _logger.LogError(exception, "Could not remove expired room reservations.");
+                }
+                catch (HttpRequestException exception)
+                {
+                    _logger.LogError(exception, "Could not connect to Google Sheets while removing expired reservations.");
+                }
+                catch (InvalidDataException exception)
+                {
+                    _logger.LogError(exception, "The Google Sheets reservation data is invalid.");
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));

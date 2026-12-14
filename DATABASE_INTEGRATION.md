@@ -1,84 +1,71 @@
-# MariaDB Integration (Easy Guide)
+# Google Sheets Database Setup
 
-This guide explains how the KlassRoom reservation form saves to MariaDB and how the room map stays up to date.
+This project copy stores the room list and reservations in Google Sheets. The separate `KlassRoom (Copy)(MariaDB Version)` copy keeps the MariaDB implementation. Existing MariaDB reservation rows are not imported automatically; the new spreadsheet starts with the room list and no reservations.
 
-## 1. How the app connects to MariaDB
+> Google Sheets is suitable for a small school demo, not a production database. It has API quotas and does not provide database transactions. Keep the spreadsheet private and share it only with the app's service account.
 
-The project uses:
+## 1. Create and share a spreadsheet
 
-- **Pomelo.EntityFrameworkCore.MySql** as the EF Core provider that talks to MySQL/MariaDB.
-- **KlassRoomDbContext** as the bridge between C# models and database tables.
-- **Entity Framework Core migrations** to create and update the database schema.
+1. Create a Google Cloud project and enable the **Google Sheets API**.
+2. Create a service account and download its JSON key. Keep the key private; do not commit it or send it in chat.
+3. Create a Google spreadsheet and copy its ID from the URL. It is the text between `/d/` and `/edit`.
+4. Share the spreadsheet with the service account's `client_email` as an **Editor**. Do not enable public link access.
+5. On first startup, KlassRoom creates `Rooms` and `Reservations` tabs if needed. If the `Rooms` tab is empty, the app inserts the seven rooms used by the map. The app adds the reservation headers to a new `Reservations` tab.
 
-The database connection is named `KlassRoomConnection` in `appsettings.json`. Its format is:
+The app manages these columns:
 
-```text
-Server=localhost;Port=3306;Database=klassroom;User=klassroom;Password=YOUR_PASSWORD;CharSet=utf8mb4
-```
-
-Replace `YOUR_PASSWORD` with the password for your MariaDB user. For a local project, you can set it in the current terminal instead of putting a real password in a file that might be committed:
-
-```bash
-export ConnectionStrings__KlassRoomConnection='Server=localhost;Port=3306;Database=klassroom;User=klassroom;Password=YOUR_PASSWORD;CharSet=utf8mb4'
-```
-
-`Program.cs` reads that connection string, configures Pomelo for MariaDB, and registers `KlassRoomDbContext` so controllers and background services can use it.
-
-## 2. Database tables and models
-
-`KlassRoomDbContext` defines these tables:
-
-| Table | What it stores |
+| Tab | Columns |
 |---|---|
-| `Rooms` | The room code and location shown on the map |
-| `Reservations` | Room, section, professor, subject, date, start/end time, and creation time |
-| `Users` | Student profile fields for future account integration |
-| `__EFMigrationsHistory` | EF Core's record of migrations already applied |
+| `Rooms` | `RoomCode`, `Location`, `Floor` |
+| `Reservations` | `Id`, `RoomCode`, `ProgramAndSection`, `Professor`, `Subject`, `ReservationDate`, `StartTime`, `EndTime`, `Status`, `CreatedAt` |
 
-The migration seeds the seven rooms displayed on the map: `S501`, `S502`, `S503`, `S504`, `S508`, `S510`, and `S511`.
+Do not manually change or delete reservation rows while the app is running. Malformed rows make the API return an error rather than silently ignoring them.
 
-Each reservation has a `RoomId` foreign key. Its `UserId` is currently optional because the Microsoft sign-in page is still a prototype and does not create authenticated database users yet.
+## 2. Configure credentials locally
 
-## 3. Apply the database migration
-
-Open a terminal in the folder containing `KlassRoom.csproj`. Set the connection string as shown above, then run:
+Set the spreadsheet ID and the path to the downloaded service-account JSON file in your environment. Keep the JSON key outside the project folder:
 
 ```bash
-dotnet restore
-dotnet ef database update
+export GoogleSheets__SpreadsheetId='YOUR_SPREADSHEET_ID'
+export GoogleSheets__ServiceAccountJsonPath='/absolute/path/to/service-account.json'
+dotnet run
 ```
 
-This applies any pending migrations. It creates or updates the tables and inserts the room records. You normally run this after pulling a change that adds a migration—not every time you start the app.
+In PowerShell:
 
-To confirm the tables in MariaDB:
-
-```sql
-USE klassroom;
-SHOW TABLES;
-SELECT RoomCode, Location FROM Rooms;
-SELECT * FROM Reservations;
+```powershell
+$env:GoogleSheets__SpreadsheetId = "YOUR_SPREADSHEET_ID"
+$env:GoogleSheets__ServiceAccountJsonPath = "C:\secure\service-account.json"
+dotnet run
 ```
 
-## 4. What happens when someone reserves a room
+The app stops during startup with a clear error if the ID, credentials, spreadsheet access, or required sheet structure is invalid. The JSON file path is a secret: do not put the key inside `appsettings.json` or commit it to Git.
 
-1. When the dashboard opens, `dashboard.js` calls `GET /api/reservations`.
-2. The API reads active reservations from MariaDB. The JavaScript matches each one to its room button.
-3. Clicking a green room opens the reservation form. The form collects section, professor, subject, date, start time, and end time.
-4. Confirming sends those values to `POST /api/reservations`.
-5. The API validates the room and schedule, then saves a row in `Reservations`.
-6. The room button changes to gray. Reloading the page calls the API again, so the saved reservation remains visible.
-7. The dashboard refreshes reservation status about every 10 seconds.
+## 3. Configure Render
 
-Reservations must start in the future, be within the next 24 hours, and be between 5:00 AM and 9:00 PM. Only one active reservation is allowed per room at a time, matching the map's green/vacant and gray/reserved states.
+For a Docker-based Render web service, add these environment variables:
 
-The **Cancel Reservation** button calls `DELETE /api/reservations/{id}` and removes that reservation row.
+- `GoogleSheets__SpreadsheetId`: the spreadsheet ID.
+- `GoogleSheets__ServiceAccountJsonPath`: `/etc/secrets/service-account.json`.
 
-## 5. Automatic expiry
+In Render's **Environment → Secret Files**, add `service-account.json` and paste the downloaded service-account JSON into it. Never paste the private key into source files or a public repository. Render must be able to make outbound HTTPS requests to Google's API.
 
-`ReservationExpirationService` checks the database every 10 seconds. When a reservation's end time has passed, it deletes that row. The API stops returning it as soon as the end time has passed, so the room can appear vacant while the background service completes the deletion. The service runs when the app starts, so expired rows are cleaned up after an app restart too.
+This Dockerfile listens on port `8080`; set the Render service's `PORT` environment variable to `8080` so Render's port matches the app.
 
-The app compares reservation dates and times using the server's local time. Keep the app server's time zone set to the same time zone used by the people making reservations (for this project, normally Philippine time).
+## 4. Reservation behavior
 
-## 6. Important prototype limitation
+1. The dashboard reads `GET /api/reservations`; the API loads active reservations from the `Reservations` tab.
+2. Submitting the form calls `POST /api/reservations`; a successful reservation is appended to the sheet.
+3. The map turns the room gray while the reservation is active. Reloading the site reads the same row back from Sheets.
+4. Canceling calls `DELETE /api/reservations/{id}` and removes that row.
+5. Expired reservations are removed during API reads and by a background cleanup check. A reservation is considered expired after its end time on its reservation date.
 
-The current Microsoft sign-in action is not real authentication. Reservations are not yet owned by verified users, and the API does not restrict who can cancel a reservation. This is suitable for a local/class prototype, but real authentication and reservation ownership checks should be added before exposing the app publicly.
+Scheduling rules remain the same: reservations must start in the future, be within the next 24 hours, and be between 5:00 AM and 9:00 PM. Only one active reservation is allowed per room.
+
+## 5. Important limitations
+
+- Google Sheets has request quotas. The dashboard refreshes about every 10 seconds, so this is intended for a small demo.
+- Google Sheets is not transactional. The app serializes operations within one running process, but simultaneous writes from multiple app instances or direct spreadsheet edits can still conflict. Run one app instance and do not edit reservation rows manually.
+- If Google API access is unavailable, reservation operations fail; the app does not silently switch to in-memory storage.
+- The account/profile prototype is not stored in Sheets; only the room list and reservations are.
+- Microsoft sign-in is still a prototype. Reservation cancellation is not restricted to an authenticated owner.
