@@ -9,6 +9,7 @@
     const reserveForm = modal.querySelector("[data-reserve-form]");
     const reserveRoomNameEl = modal.querySelector("[data-reserve-room-name]");
     const reserveErrorEl = modal.querySelector("[data-reserve-error]");
+    const reservationDateInput = reserveForm?.querySelector('[name="reservationDate"]');
 
     const detailsView = modal.querySelector("[data-details-view]");
     const detailsRoomNameEl = modal.querySelector("[data-details-room-name]");
@@ -18,6 +19,7 @@
     const detailProfessorEl = modal.querySelector("[data-detail-professor]");
     const detailTimeEl = modal.querySelector("[data-detail-time]");
     const detailsNoticeEl = modal.querySelector("[data-details-notice]");
+    const cancelErrorEl = modal.querySelector("[data-cancel-error]");
     const cancelBtn = modal.querySelector("[data-cancel-reservation]");
 
     const summarySectionEl = document.querySelector("[data-summary-section]");
@@ -25,9 +27,12 @@
     const selectedRoomEl = document.querySelector("[data-selected-room]");
     const logsListEl = document.querySelector("[data-reservation-logs]");
     const profileAlertEl = document.querySelector("[data-profile-alert]");
+    const loadErrorEl = document.querySelector("[data-reservation-load-error]");
 
     const reservations = new Map();
     let activeRoomBtn = null;
+    let reservationsLoaded = false;
+    let refreshInProgress = false;
 
     function formatStatus(status) {
         if (status === "reserved") return "Reserved";
@@ -45,10 +50,55 @@
         return `${hour12}:${minuteStr} ${period}`;
     }
 
+    function toTimeInputValue(value) {
+        return String(value ?? "").slice(0, 5);
+    }
+
+    function formatDate(dateString) {
+        if (!dateString) return "";
+        const date = new Date(`${dateString}T00:00:00`);
+        return Number.isNaN(date.getTime())
+            ? dateString
+            : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    }
+
+    function dateInputValue(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+        return `${year}-${month}-${day}`;
+    }
+
+    function configureDateInput() {
+        if (!reservationDateInput) return;
+        const today = new Date();
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        reservationDateInput.min = dateInputValue(today);
+        reservationDateInput.max = dateInputValue(tomorrow);
+        if (!reservationDateInput.value
+            || reservationDateInput.value < reservationDateInput.min
+            || reservationDateInput.value > reservationDateInput.max) {
+            reservationDateInput.value = reservationDateInput.min;
+        }
+    }
+
     function showReserveError(message) {
         if (!reserveErrorEl) return;
         reserveErrorEl.textContent = message;
         reserveErrorEl.hidden = !message;
+    }
+
+    function showLoadError(message) {
+        if (!loadErrorEl) return;
+        loadErrorEl.textContent = message;
+        loadErrorEl.hidden = !message;
+    }
+
+    function showCancelError(message) {
+        if (!cancelErrorEl) return;
+        cancelErrorEl.textContent = message;
+        cancelErrorEl.hidden = !message;
     }
 
     function normalizeSection(value) {
@@ -83,7 +133,7 @@
 
     function isReservationForUserSection(reservation, profile) {
         if (!reservation || !profile) return false;
-        const resSection = normalizeSection(reservation.section);
+        const resSection = normalizeSection(reservation.programAndSection);
         const targetFull = normalizeSection(profile.programSection);
         const targetSection = normalizeSection(profile.section);
         if (!resSection || !targetFull) return false;
@@ -95,6 +145,7 @@
         if (reserveRoomNameEl) reserveRoomNameEl.textContent = `Room ${roomId}`;
         if (reserveForm) {
             reserveForm.hidden = false;
+            configureDateInput();
             const sectionInput = reserveForm.querySelector('[name="section"]');
             const profileSection = getProfileProgramSection();
             if (sectionInput && !sectionInput.value.trim() && profileSection) {
@@ -107,18 +158,19 @@
 
     function openDetailsView(roomId, status) {
         const info = reservations.get(roomId);
+        showCancelError("");
         if (headerTitleEl) headerTitleEl.textContent = "Room Details";
         if (detailsRoomNameEl) detailsRoomNameEl.textContent = `Room ${roomId}`;
         if (detailsBadgeEl) {
             detailsBadgeEl.textContent = formatStatus(status);
             detailsBadgeEl.setAttribute("data-status", status);
         }
-        if (detailSectionEl) detailSectionEl.textContent = info?.section ?? "—";
+        if (detailSectionEl) detailSectionEl.textContent = info?.programAndSection ?? "—";
         if (detailSubjectEl) detailSubjectEl.textContent = info?.subject ?? "—";
         if (detailProfessorEl) detailProfessorEl.textContent = info?.professor ?? "—";
         if (detailTimeEl) {
             detailTimeEl.textContent = info
-                ? `${formatTime(info.startTime)} - ${formatTime(info.endTime)}`
+                ? `${formatDate(info.reservationDate)} · ${formatTime(toTimeInputValue(info.startTime))} - ${formatTime(toTimeInputValue(info.endTime))}`
                 : "—";
         }
         if (detailsNoticeEl) {
@@ -167,6 +219,12 @@
             })
             .filter((item) => item && isReservationForUserSection(item.info, profile));
 
+        matchingReservations.sort((left, right) => {
+            const leftTime = new Date(`${left.info.reservationDate}T${toTimeInputValue(left.info.startTime)}:00`);
+            const rightTime = new Date(`${right.info.reservationDate}T${toTimeInputValue(right.info.startTime)}:00`);
+            return leftTime - rightTime;
+        });
+
         if (selectedRoomEl) {
             selectedRoomEl.textContent = matchingReservations.map((item) => item.roomId).join(", ");
         }
@@ -185,12 +243,87 @@
         }
     }
 
+    async function readResponse(response) {
+        const content = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error(content?.message ?? content?.title ?? `Request failed (${response.status}).`);
+        }
+        return content;
+    }
+
+    function applyReservations(items) {
+        reservations.clear();
+        items.forEach((reservation) => {
+            reservations.set(reservation.roomCode, reservation);
+        });
+
+        rooms.forEach((btn) => {
+            const roomId = btn.getAttribute("data-room-id") ?? "";
+            const reservation = reservations.get(roomId);
+            const status = reservation?.status ?? "vacant";
+            btn.setAttribute("data-status", status);
+            btn.setAttribute("aria-label", `Room ${roomId}, ${formatStatus(status)}`);
+            btn.disabled = false;
+        });
+
+        if (logsListEl) {
+            logsListEl.replaceChildren();
+            [...reservations.values()]
+                .sort((left, right) => new Date(left.createdAt) - new Date(right.createdAt))
+                .forEach((reservation) => {
+                    appendReservationLog(
+                        reservation.programAndSection,
+                        reservation.roomCode,
+                        toTimeInputValue(reservation.startTime),
+                        toTimeInputValue(reservation.endTime),
+                        reservation.createdAt);
+                });
+        }
+
+        syncSummary();
+
+        if (activeRoomBtn && !modal.hidden) {
+            const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
+            const reservation = reservations.get(roomId);
+            const detailsAreOpen = detailsView && !detailsView.hidden;
+
+            if (reservation) {
+                openDetailsView(roomId, reservation.status);
+            } else if (detailsAreOpen) {
+                closeModal();
+            }
+        }
+    }
+
+    async function refreshReservations() {
+        if (refreshInProgress) return;
+        refreshInProgress = true;
+        try {
+            const response = await fetch("/api/reservations", { cache: "no-store" });
+            const reservationsFromServer = await readResponse(response);
+            if (!Array.isArray(reservationsFromServer)) {
+                throw new Error("The server returned an invalid reservations response.");
+            }
+            applyReservations(reservationsFromServer);
+            reservationsLoaded = true;
+            showLoadError("");
+        } catch (error) {
+            showLoadError(`Could not load reservations from the database. ${error.message}`);
+            if (!reservationsLoaded) {
+                rooms.forEach((btn) => { btn.disabled = true; });
+            }
+        } finally {
+            refreshInProgress = false;
+        }
+    }
+
     rooms.forEach((btn) => {
+        btn.disabled = true;
         btn.addEventListener("click", () => openModal(btn));
     });
 
     if (reserveForm) {
-        reserveForm.addEventListener("submit", (event) => {
+        reserveForm.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (!activeRoomBtn) return;
 
@@ -198,10 +331,11 @@
             const section = String(formData.get("section") ?? "").trim();
             const professor = String(formData.get("professor") ?? "").trim();
             const subject = String(formData.get("subject") ?? "").trim();
+            const reservationDate = String(formData.get("reservationDate") ?? "").trim();
             const startTime = String(formData.get("startTime") ?? "").trim();
             const endTime = String(formData.get("endTime") ?? "").trim();
 
-            if (!section || !professor || !subject || !startTime || !endTime) {
+            if (!section || !professor || !subject || !reservationDate || !startTime || !endTime) {
                 showReserveError("Please complete all reservation details.");
                 return;
             }
@@ -216,15 +350,46 @@
                 return;
             }
 
-            const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
-            reservations.set(roomId, { section, professor, subject, startTime, endTime });
+            const startsAt = new Date(`${reservationDate}T${startTime}:00`);
+            const now = new Date();
+            if (startsAt <= now) {
+                showReserveError("Choose a start time in the future.");
+                return;
+            }
+            if (startsAt.getTime() > now.getTime() + 24 * 60 * 60 * 1000) {
+                showReserveError("Reservations can only be made up to 24 hours in advance.");
+                return;
+            }
 
-            activeRoomBtn.setAttribute("data-status", "reserved");
-            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Reserved`);
-            syncSummary();
-            appendReservationLog(section, roomId, startTime, endTime);
-            reserveForm.reset();
-            closeModal();
+            const roomCode = activeRoomBtn.getAttribute("data-room-id") ?? "";
+            const submitButton = reserveForm.querySelector('[type="submit"]');
+            if (submitButton) submitButton.disabled = true;
+            showReserveError("");
+
+            try {
+                const response = await fetch("/api/reservations", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        roomCode,
+                        reservationDate,
+                        programAndSection: section,
+                        professor,
+                        subject,
+                        startTime,
+                        endTime
+                    })
+                });
+                const createdReservation = await readResponse(response);
+                reservations.set(roomCode, createdReservation);
+                applyReservations([...reservations.values()]);
+                reserveForm.reset();
+                closeModal();
+            } catch (error) {
+                showReserveError(error.message);
+            } finally {
+                if (submitButton) submitButton.disabled = false;
+            }
         });
     }
 
@@ -237,10 +402,10 @@
         return `${hour12}:${mStr} ${suffix}`;
     }
 
-    function appendReservationLog(section, roomId, startTime, endTime) {
+    function appendReservationLog(section, roomId, startTime, endTime, createdAt = null) {
         if (!logsListEl) return;
 
-        const now = new Date();
+        const now = createdAt ? new Date(createdAt) : new Date();
         const nowHours = now.getHours();
         const nowMinutes = String(now.getMinutes()).padStart(2, "0");
         const nowSuffix = nowHours >= 12 ? "pm" : "am";
@@ -277,15 +442,24 @@
     }
 
     if (cancelBtn) {
-        cancelBtn.addEventListener("click", () => {
+        cancelBtn.addEventListener("click", async () => {
             if (!activeRoomBtn) return;
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
-            reservations.delete(roomId);
+            const reservation = reservations.get(roomId);
+            if (!reservation) return;
 
-            activeRoomBtn.setAttribute("data-status", "vacant");
-            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Vacant`);
-            syncSummary();
-            closeModal();
+            cancelBtn.disabled = true;
+            try {
+                const response = await fetch(`/api/reservations/${reservation.id}`, { method: "DELETE" });
+                if (!response.ok) await readResponse(response);
+                reservations.delete(roomId);
+                applyReservations([...reservations.values()]);
+                closeModal();
+            } catch (error) {
+                showCancelError(error.message);
+            } finally {
+                cancelBtn.disabled = false;
+            }
         });
     }
 
@@ -301,5 +475,7 @@
         }
     });
 
-    syncSummary();
+    rooms.forEach((btn) => { btn.disabled = true; });
+    void refreshReservations();
+    window.setInterval(() => { void refreshReservations(); }, 10000);
 })();

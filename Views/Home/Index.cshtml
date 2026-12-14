@@ -28,6 +28,7 @@
 
 <section class="floor-card" aria-label="5th Floor Room Map">
     <h2 class="floor-card__title">Reserve a room</h2>
+    <p class="room-form__error" data-reservation-load-error role="alert" hidden></p>
     <div class="floor-map" role="region" aria-label="Interactive floorplan">
         <!-- Top row rooms -->
         <button type="button" class="floor-room room-s511" data-room-id="S511" data-status="vacant" aria-label="Room S511, Vacant">
@@ -157,6 +158,7 @@
                        name="section"
                        type="text"
                        class="room-form__control"
+                       maxlength="50"
                        placeholder="e.g. BSCS 2-3"
                        required />
             </div>
@@ -167,6 +169,7 @@
                        name="professor"
                        type="text"
                        class="room-form__control"
+                       maxlength="100"
                        placeholder="e.g. Juan Dela Cruz"
                        required />
             </div>
@@ -177,7 +180,17 @@
                        name="subject"
                        type="text"
                        class="room-form__control"
+                       maxlength="150"
                        placeholder="COMP019 - Applications Development & Emerging Technologies"
+                       required />
+            </div>
+
+            <div class="room-form__field">
+                <label class="room-form__label" for="reserve-date">Reservation Date</label>
+                <input id="reserve-date"
+                       name="reservationDate"
+                       type="date"
+                       class="room-form__control"
                        required />
             </div>
 
@@ -288,6 +301,8 @@
                 <span class="room-modal__notice-icon" aria-hidden="true">!</span>
                 <span data-details-notice>This room is currently reserved.</span>
             </div>
+
+            <p class="room-form__error" data-cancel-error role="alert" hidden></p>
 
             <button type="button" class="room-modal__primary-btn" data-cancel-reservation>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
