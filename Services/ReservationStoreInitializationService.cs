@@ -1,10 +1,10 @@
 namespace KlassRoom.Services;
 
-public sealed class GoogleSheetsInitializationService : IHostedService
+public sealed class ReservationStoreInitializationService : IHostedService
 {
     private readonly IReservationStore _reservationStore;
 
-    public GoogleSheetsInitializationService(IReservationStore reservationStore)
+    public ReservationStoreInitializationService(IReservationStore reservationStore)
     {
         _reservationStore = reservationStore;
     }

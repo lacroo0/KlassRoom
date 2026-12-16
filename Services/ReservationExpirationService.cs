@@ -1,4 +1,5 @@
 using Google;
+using Microsoft.Data.SqlClient;
 
 namespace KlassRoom.Services
 {
@@ -42,6 +43,10 @@ namespace KlassRoom.Services
                 catch (InvalidDataException exception)
                 {
                     _logger.LogError(exception, "The Google Sheets reservation data is invalid.");
+                }
+                catch (SqlException exception)
+                {
+                    _logger.LogError(exception, "Could not remove expired room reservations from SQL Server.");
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));

@@ -1,8 +1,42 @@
-# Google Sheets Database Setup
+# Database Setup
 
-This project copy stores the room list and reservations in Google Sheets. The separate `KlassRoom (Copy)(MariaDB Version)` copy keeps the MariaDB implementation. Existing MariaDB reservation rows are not imported automatically; the new spreadsheet starts with the room list and no reservations.
+This project supports two database providers: Google Sheets (the default) and Microsoft SQL Server. Select a provider with `Database:Provider`; data is not automatically copied between providers. The separate `KlassRoom (Copy)(MariaDB Version)` copy keeps the MariaDB implementation.
 
 > Google Sheets is suitable for a small school demo, not a production database. It has API quotas and does not provide database transactions. Keep the spreadsheet private and share it only with the app's service account.
+
+## Microsoft SQL Server
+
+SQL Server is not supported as a native Debian installation. You can run Microsoft's SQL Server Linux container on a supported x86-64 Docker host. This repository includes `docker-compose.mssql.yml` to start SQL Server 2022 Developer Edition and persist its data in a named Docker volume.
+
+1. Install Docker Engine and Docker Compose on Debian.
+2. Set a strong SA password in the terminal (use a password with uppercase and lowercase letters, a number, and a symbol):
+
+   ```bash
+   export MSSQL_SA_PASSWORD='Use-a-strong-local-password!'
+   sudo docker-compose -f docker-compose.mssql.yml up -d
+   ```
+
+3. Configure the app to use the local SQL Server. Store the connection string in .NET user-secrets rather than `appsettings.json`:
+
+   ```bash
+   dotnet user-secrets set "Database:Provider" "SqlServer"
+   dotnet user-secrets set "ConnectionStrings:KlassRoom" "Server=localhost,1433;Database=KlassRoom;User Id=sa;Password=Use-a-strong-local-password!;Encrypt=True;TrustServerCertificate=True"
+   dotnet run
+   ```
+
+   Replace the example password with the same one used in `MSSQL_SA_PASSWORD`. In this workspace, the generated SA password is in the ignored, owner-readable `.env` file and the matching connection string is in .NET user-secrets.
+
+On its first startup, the app creates the `KlassRoom` database, its tables, and the seven default rooms. Reservations are persisted in SQL Server. The unique room constraint prevents two simultaneous reservations for the same room. The container uses the Developer edition, which is for development and testing only.
+
+In VS Code, use the **MS SQL: Connect** command, then connect to `localhost,1433` with **SQL Login**, user `sa`, and the local password in `.env`. Choose database `KlassRoom` after starting the app once, and enable **Trust server certificate** for this local development container. The extension stores saved credentials in VS Code's secret storage.
+
+To stop SQL Server while retaining its data, run `sudo docker-compose -f docker-compose.mssql.yml down`. The named volume remains. To permanently remove the database data, use `sudo docker-compose -f docker-compose.mssql.yml down -v`; this deletes all database contents.
+
+The SQL Server container requires a supported x86-64 host and sufficient memory.
+
+## Google Sheets
+
+The sections below cover Google Sheets setup. Google Sheets remains the default provider unless `Database:Provider` is changed.
 
 ## 1. Create and share a spreadsheet
 
