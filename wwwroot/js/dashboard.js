@@ -28,6 +28,7 @@
     const logsListEl = document.querySelector("[data-reservation-logs]");
     const profileAlertEl = document.querySelector("[data-profile-alert]");
     const loadErrorEl = document.querySelector("[data-reservation-load-error]");
+    const lastUpdatedEl = document.querySelector("[data-last-updated]");
 
     const reservations = new Map();
     let activeRoomBtn = null;
@@ -52,6 +53,34 @@
 
     function toTimeInputValue(value) {
         return String(value ?? "").slice(0, 5);
+    }
+
+    function getReservationStatus(reservation) {
+        const reservationDate = reservation.reservationDate;
+        const startsAt = new Date(
+            `${reservationDate}T${toTimeInputValue(reservation.startTime)}:00`);
+        const endsAt = new Date(
+            `${reservationDate}T${toTimeInputValue(reservation.endTime)}:00`);
+        const now = new Date();
+
+        if (endsAt <= now) return "vacant";
+        return startsAt <= now ? "occupied" : "reserved";
+    }
+
+    function renderRoomLabel(button, roomId, reservation, status) {
+        button.replaceChildren();
+
+        const roomLabel = document.createElement("span");
+        roomLabel.textContent = roomId;
+        button.append(roomLabel);
+
+        if (status === "occupied" && reservation) {
+            const timeLabel = document.createElement("span");
+            timeLabel.className = "floor-room__time";
+            timeLabel.textContent =
+                `(${formatTime(toTimeInputValue(reservation.startTime))} - ${formatTime(toTimeInputValue(reservation.endTime))})`;
+            button.append(timeLabel);
+        }
     }
 
     function formatDate(dateString) {
@@ -260,9 +289,10 @@
         rooms.forEach((btn) => {
             const roomId = btn.getAttribute("data-room-id") ?? "";
             const reservation = reservations.get(roomId);
-            const status = reservation?.status ?? "vacant";
+            const status = reservation ? getReservationStatus(reservation) : "vacant";
             btn.setAttribute("data-status", status);
             btn.setAttribute("aria-label", `Room ${roomId}, ${formatStatus(status)}`);
+            renderRoomLabel(btn, roomId, reservation, status);
             btn.disabled = false;
         });
 
@@ -281,6 +311,12 @@
         }
 
         syncSummary();
+        if (lastUpdatedEl) {
+            const formatted = new Date().toLocaleTimeString(
+                [],
+                { hour: "numeric", minute: "2-digit" });
+            lastUpdatedEl.textContent = `Last updated: ${formatted}`;
+        }
 
         if (activeRoomBtn && !modal.hidden) {
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";

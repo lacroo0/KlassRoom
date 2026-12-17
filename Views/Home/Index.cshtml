@@ -3,6 +3,8 @@
     ViewData["Title"] = "Dashboard";
 }
 
+<div class="dash-layout">
+<div class="dash-left-col">
 <section class="dash-summary" aria-label="Class Information">
     <h2 class="dash-summary__title">Class Information</h2>
 
@@ -21,9 +23,14 @@
     </div>
 </section>
 
+<section class="dash-logs" aria-label="Reservation logs">
+    <ul class="dash-logs__list" data-reservation-logs></ul>
+</section>
+
 <div class="dash-alert" data-profile-alert role="note">
     <span class="dash-alert__icon" aria-hidden="true">!</span>
     <span class="dash-alert__text">Set up your profile to track your section's room reservations.</span>
+</div>
 </div>
 
 <section class="floor-card" aria-label="5th Floor Room Map">
@@ -109,6 +116,11 @@
         </div>
     </div>
 
+    <div class="floor-updated" role="status" aria-live="polite">
+        <span class="floor-updated__icon" aria-hidden="true">!</span>
+        <span data-last-updated>Last updated: —</span>
+    </div>
+
     <div class="floor-legend" aria-label="Room status legend">
         <span class="floor-legend__item">
             <span class="floor-legend__dot floor-legend__dot--vacant" aria-hidden="true"></span>
@@ -128,6 +140,7 @@
 <section class="dash-logs" aria-label="Reservation logs">
     <ul class="dash-logs__list" data-reservation-logs></ul>
 </section>
+</div>
 
 <div class="room-modal" data-room-sheet hidden>
     <div class="room-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="room-modal-title">
