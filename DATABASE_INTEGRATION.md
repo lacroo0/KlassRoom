@@ -92,7 +92,7 @@ This Dockerfile listens on port `8080`; set the Render service's `PORT` environm
 2. Submitting the form calls `POST /api/reservations`; a successful reservation is appended to the sheet.
 3. The map turns the room gray while the reservation is active. Reloading the site reads the same row back from Sheets.
 4. Canceling calls `DELETE /api/reservations/{id}` and removes that row.
-5. Expired reservations are removed during API reads and by a background cleanup check. A reservation is considered expired after its end time on its reservation date.
+5. Expired reservations are marked `expired` during API reads and by a background cleanup check. They remain in the database or sheet as history but no longer block a room. A reservation is considered expired after its end time on its reservation date.
 
 Scheduling rules remain the same: reservations must start in the future, be within the next 24 hours, and be between 5:00 AM and 9:00 PM. Only one active reservation is allowed per room.
 

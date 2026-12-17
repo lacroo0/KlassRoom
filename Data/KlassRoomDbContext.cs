@@ -43,7 +43,9 @@ public sealed class KlassRoomDbContext : DbContext
             entity.Property(reservation => reservation.StartTime).HasColumnType("time");
             entity.Property(reservation => reservation.EndTime).HasColumnType("time");
             entity.Property(reservation => reservation.CreatedAt).HasColumnType("datetime2");
-            entity.HasIndex(reservation => reservation.RoomCode).IsUnique();
+            entity.HasIndex(reservation => reservation.RoomCode)
+                .IsUnique()
+                .HasFilter("[Status] = N'reserved'");
             entity.HasOne<RoomEntity>()
                 .WithMany()
                 .HasForeignKey(reservation => reservation.RoomCode)

@@ -29,6 +29,28 @@ public sealed class SqlServerReservationStore : IReservationStore
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         await db.Database.EnsureCreatedAsync(cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(
+            """
+            IF EXISTS (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id = OBJECT_ID(N'[dbo].[Reservations]')
+                    AND name = N'IX_Reservations_RoomCode'
+                    AND (is_unique = 0 OR filter_definition IS NULL)
+            )
+                DROP INDEX [IX_Reservations_RoomCode] ON [dbo].[Reservations];
+
+            IF NOT EXISTS (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id = OBJECT_ID(N'[dbo].[Reservations]')
+                    AND name = N'IX_Reservations_RoomCode'
+            )
+                CREATE UNIQUE INDEX [IX_Reservations_RoomCode]
+                    ON [dbo].[Reservations] ([RoomCode])
+                    WHERE [Status] = N'reserved';
+            """,
+            cancellationToken);
 
         if (!await db.Rooms.AnyAsync(cancellationToken))
         {
@@ -47,10 +69,11 @@ public sealed class SqlServerReservationStore : IReservationStore
         CancellationToken cancellationToken)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        await DeleteExpiredAsync(db, localNow, cancellationToken);
+        await ExpireReservationsAsync(db, localNow, cancellationToken);
 
         var reservations = await db.Reservations
             .AsNoTracking()
+            .Where(reservation => reservation.Status == "reserved")
             .OrderBy(reservation => reservation.ReservationDate)
             .ThenBy(reservation => reservation.StartTime)
             .ToArrayAsync(cancellationToken);
@@ -64,7 +87,7 @@ public sealed class SqlServerReservationStore : IReservationStore
     {
         var roomCode = request.RoomCode.Trim().ToUpperInvariant();
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        await DeleteExpiredAsync(db, localNow, cancellationToken);
+        await ExpireReservationsAsync(db, localNow, cancellationToken);
 
         if (!await db.Rooms.AnyAsync(room => room.RoomCode == roomCode, cancellationToken))
         {
@@ -72,7 +95,8 @@ public sealed class SqlServerReservationStore : IReservationStore
         }
 
         if (await db.Reservations.AnyAsync(
-                reservation => reservation.RoomCode == roomCode,
+                reservation => reservation.RoomCode == roomCode
+                    && reservation.Status == "reserved",
                 cancellationToken))
         {
             return new ReservationCreateResult(ReservationCreateStatus.RoomAlreadyReserved, null);
@@ -122,15 +146,15 @@ public sealed class SqlServerReservationStore : IReservationStore
         return true;
     }
 
-    public async Task<int> DeleteExpiredReservationsAsync(
+    public async Task<int> ExpireReservationsAsync(
         DateTime localNow,
         CancellationToken cancellationToken)
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
-        return await DeleteExpiredAsync(db, localNow, cancellationToken);
+        return await ExpireReservationsAsync(db, localNow, cancellationToken);
     }
 
-    private static Task<int> DeleteExpiredAsync(
+    private static Task<int> ExpireReservationsAsync(
         KlassRoomDbContext db,
         DateTime localNow,
         CancellationToken cancellationToken)
@@ -138,10 +162,13 @@ public sealed class SqlServerReservationStore : IReservationStore
         var today = DateOnly.FromDateTime(localNow);
         var currentTime = localNow.TimeOfDay;
         return db.Reservations
-            .Where(reservation =>
+            .Where(reservation => reservation.Status == "reserved"
+                && (
                 reservation.ReservationDate < today
-                || (reservation.ReservationDate == today && reservation.EndTime <= currentTime))
-            .ExecuteDeleteAsync(cancellationToken);
+                || (reservation.ReservationDate == today && reservation.EndTime <= currentTime)))
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(reservation => reservation.Status, "expired"),
+                cancellationToken);
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException exception)

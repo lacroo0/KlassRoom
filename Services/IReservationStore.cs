@@ -28,5 +28,5 @@ public interface IReservationStore
 
     Task<bool> DeleteReservationAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<int> DeleteExpiredReservationsAsync(DateTime localNow, CancellationToken cancellationToken);
+    Task<int> ExpireReservationsAsync(DateTime localNow, CancellationToken cancellationToken);
 }

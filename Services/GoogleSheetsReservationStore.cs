@@ -189,11 +189,14 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         try
         {
             var rows = await ReadReservationsAsync(cancellationToken);
-            var expiredRows = rows.Where(row => IsExpired(row.Reservation, localNow)).ToArray();
-            await DeleteRowsAsync(expiredRows.Select(row => row.SheetRowNumber), cancellationToken);
+            var expiredRows = rows
+                .Where(row => IsActiveAndExpired(row.Reservation, localNow))
+                .ToArray();
+            await MarkRowsExpiredAsync(expiredRows, cancellationToken);
 
             return rows
-                .Where(row => !IsExpired(row.Reservation, localNow))
+                .Where(row => row.Reservation.Status == "reserved"
+                    && !IsExpired(row.Reservation, localNow))
                 .Select(row => row.Reservation)
                 .OrderBy(reservation => reservation.ReservationDate)
                 .ThenBy(reservation => reservation.StartTime)
@@ -221,11 +224,14 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
             }
 
             var rows = await ReadReservationsAsync(cancellationToken);
-            var expiredRows = rows.Where(row => IsExpired(row.Reservation, localNow)).ToArray();
-            await DeleteRowsAsync(expiredRows.Select(row => row.SheetRowNumber), cancellationToken);
+            var expiredRows = rows
+                .Where(row => IsActiveAndExpired(row.Reservation, localNow))
+                .ToArray();
+            await MarkRowsExpiredAsync(expiredRows, cancellationToken);
 
             if (rows.Any(row =>
-                    !IsExpired(row.Reservation, localNow)
+                    row.Reservation.Status == "reserved"
+                    && !IsExpired(row.Reservation, localNow)
                     && string.Equals(row.Reservation.RoomCode, roomCode, StringComparison.OrdinalIgnoreCase)))
             {
                 return new ReservationCreateResult(ReservationCreateStatus.RoomAlreadyReserved, null);
@@ -302,7 +308,7 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         }
     }
 
-    public async Task<int> DeleteExpiredReservationsAsync(
+    public async Task<int> ExpireReservationsAsync(
         DateTime localNow,
         CancellationToken cancellationToken)
     {
@@ -311,9 +317,9 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         try
         {
             var expiredRows = (await ReadReservationsAsync(cancellationToken))
-                .Where(row => IsExpired(row.Reservation, localNow))
+                .Where(row => IsActiveAndExpired(row.Reservation, localNow))
                 .ToArray();
-            await DeleteRowsAsync(expiredRows.Select(row => row.SheetRowNumber), cancellationToken);
+            await MarkRowsExpiredAsync(expiredRows, cancellationToken);
             return expiredRows.Length;
         }
         finally
@@ -477,6 +483,24 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         await _sheetsService.Spreadsheets
             .BatchUpdate(new BatchUpdateSpreadsheetRequest { Requests = requests }, _spreadsheetId)
             .ExecuteAsync(cancellationToken);
+    }
+
+    private async Task MarkRowsExpiredAsync(
+        IEnumerable<StoredReservation> expiredRows,
+        CancellationToken cancellationToken)
+    {
+        foreach (var row in expiredRows)
+        {
+            await UpdateValuesAsync(
+                $"'{ReservationsTab}'!I{row.SheetRowNumber}",
+                [[(object)"expired"]],
+                cancellationToken);
+        }
+    }
+
+    private static bool IsActiveAndExpired(ReservationResponse reservation, DateTime localNow)
+    {
+        return reservation.Status == "reserved" && IsExpired(reservation, localNow);
     }
 
     private static bool IsExpired(ReservationResponse reservation, DateTime localNow)

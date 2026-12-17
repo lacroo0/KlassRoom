@@ -24,12 +24,12 @@ namespace KlassRoom.Services
             {
                 try
                 {
-                    var deleted = await _reservationStore.DeleteExpiredReservationsAsync(
+                    var expired = await _reservationStore.ExpireReservationsAsync(
                         DateTime.Now,
                         stoppingToken);
-                    if (deleted > 0)
+                    if (expired > 0)
                     {
-                        _logger.LogInformation("Removed {Count} expired room reservation(s).", deleted);
+                        _logger.LogInformation("Marked {Count} room reservation(s) as expired.", expired);
                     }
                 }
                 catch (GoogleApiException exception)
