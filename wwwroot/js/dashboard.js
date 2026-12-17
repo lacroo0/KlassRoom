@@ -23,6 +23,14 @@
     const summarySectionEl = document.querySelector("[data-summary-section]");
     const summaryTimeEl = document.querySelector("[data-summary-time]");
     const selectedRoomEl = document.querySelector("[data-selected-room]");
+    const lastUpdatedEl = document.querySelector("[data-last-updated]");
+
+    function updateLastUpdated() {
+        if (!lastUpdatedEl) return;
+        const now = new Date();
+        const formatted = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        lastUpdatedEl.textContent = `Last updated: ${formatted}`;
+    }
     const logsListEl = document.querySelector("[data-reservation-logs]");
     const profileAlertEl = document.querySelector("[data-profile-alert]");
 
@@ -43,6 +51,48 @@
         const period = hour24 >= 12 ? "PM" : "AM";
         const hour12 = hour24 % 12 || 12;
         return `${hour12}:${minuteStr} ${period}`;
+    }
+
+    function getCurrentHHMM() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        return `${hh}:${mm}`;
+    }
+
+    function renderRoomLabel(btn, roomId, info, status) {
+        const timeText = status === "occupied" && info
+            ? `(${formatTime(info.startTime)} - ${formatTime(info.endTime)})`
+            : "";
+        btn.innerHTML = timeText
+            ? `<span>${roomId}</span><span class="floor-room__time">${timeText}</span>`
+            : `<span>${roomId}</span>`;
+    }
+
+    function syncRoomStatuses() {
+        const currentHHMM = getCurrentHHMM();
+        rooms.forEach((btn) => {
+            const roomId = btn.getAttribute("data-room-id") ?? "";
+            const info = reservations.get(roomId);
+            if (!info) {
+                btn.setAttribute("data-status", "vacant");
+                btn.setAttribute("aria-label", `Room ${roomId}, Vacant`);
+                renderRoomLabel(btn, roomId, null, "vacant");
+                return;
+            }
+
+            let status = "reserved";
+            if (currentHHMM >= info.endTime) {
+                reservations.delete(roomId);
+                status = "vacant";
+            } else if (currentHHMM >= info.startTime) {
+                status = "occupied";
+            }
+
+            btn.setAttribute("data-status", status);
+            btn.setAttribute("aria-label", `Room ${roomId}, ${formatStatus(status)}`);
+            renderRoomLabel(btn, roomId, info, status);
+        });
     }
 
     function showReserveError(message) {
@@ -183,6 +233,7 @@
                 ? `${formatTime(latestInfo.startTime)} - ${formatTime(latestInfo.endTime)}`
                 : "";
         }
+        updateLastUpdated();
     }
 
     rooms.forEach((btn) => {
@@ -219,8 +270,7 @@
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
             reservations.set(roomId, { section, professor, subject, startTime, endTime });
 
-            activeRoomBtn.setAttribute("data-status", "reserved");
-            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Reserved`);
+            syncRoomStatuses();
             syncSummary();
             appendReservationLog(section, roomId, startTime, endTime);
             reserveForm.reset();
@@ -301,5 +351,10 @@
         }
     });
 
+    syncRoomStatuses();
     syncSummary();
+    setInterval(() => {
+        syncRoomStatuses();
+        syncSummary();
+    }, 30000);
 })();

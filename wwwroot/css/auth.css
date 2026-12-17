@@ -343,6 +343,39 @@ body {
     }
 }
 
+@media (min-width: 900px) and (orientation: landscape) {
+    .auth-viewport {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: stretch;
+        padding: 0;
+    }
+
+    .auth-viewport::before {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        right: 50%;
+        opacity: 1;
+        background-image: url("../images/login-bg.jpg");
+        background-size: cover;
+        background-position: right center;
+    }
+
+    .auth-shell {
+        grid-column: 2;
+        margin: auto;
+        max-width: 420px;
+        padding: 32px;
+    }
+
+    .auth-card {
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .auth-toggle__indicator,
     .auth-toggle__btn,
