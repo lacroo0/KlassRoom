@@ -14,51 +14,25 @@ KlassRoom provides a live room map, room reservations, reservation history, and 
 
 ## Requirements
 
-- Windows with the .NET 10 SDK and Visual Studio (ASP.NET Core workload).
-- SQL Server LocalDB. It is included with many Visual Studio installations; install the LocalDB component from Visual Studio Installer if it is missing.
+- .NET 10 SDK. You can use Visual Studio on Windows or the .NET CLI on Debian/Linux.
+- Microsoft SQL Server. Windows development can use SQL Server LocalDB; Debian/Linux development can use the included SQL Server Docker Compose setup.
 - A Brevo account with transactional email enabled, a verified sender, and an API key allowed to send transactional emails.
 
 ## Set up and run locally
 
 ### 1. Get the project and check prerequisites
 
-Open the solution/project folder in Visual Studio, or open PowerShell in the directory containing `KlassRoom.csproj`:
+Open the project folder in Visual Studio or a terminal, then check the .NET SDK version:
 
-```powershell
+```bash
 dotnet --version
-sqllocaldb info MSSQLLocalDB
 ```
 
-The .NET SDK version should be 10.x. If LocalDB is installed but stopped, start it with:
-
-```powershell
-sqllocaldb start MSSQLLocalDB
-```
+The .NET SDK version should be 10.x.
 
 ### 2. Configure the local database
 
-The Development profile is already configured to use:
-
-```text
-Server=(localdb)\mssqllocaldb;Database=KlassRoom;Integrated Security=true;
-```
-
-No manual database creation is needed. On first app startup, KlassRoom creates the `KlassRoom` database, its tables, and the seven default rooms. Reservations and history are stored in that LocalDB database. Do not run database-clearing commands unless you intend to delete its reservation data.
-
-### Open the local database in SQL Server Management Studio (SSMS)
-
-1. Start the app once so it creates the database, or start LocalDB with `sqllocaldb start MSSQLLocalDB`.
-2. Open SSMS and connect to **Database Engine** with:
-   - **Server name:** `(localdb)\MSSQLLocalDB`
-   - **Authentication:** Windows Authentication
-3. In Object Explorer, right-click **Databases** and choose **Refresh**. Expand `KlassRoom` → **Tables** to see `dbo.Rooms` and `dbo.Reservations`.
-4. To inspect reservation rows, right-click `dbo.Reservations` → **Select Top 1000 Rows**, or open a new query connected to `KlassRoom` and run:
-
-   ```sql
-   SELECT * FROM dbo.Reservations ORDER BY CreatedAt DESC;
-   ```
-
-If the database does not appear, confirm the app has started successfully and that SSMS is connected to `(localdb)\MSSQLLocalDB` using Windows Authentication.
+KlassRoom uses Microsoft SQL Server. Windows developers can use the LocalDB development default. On Debian/Linux, use the included SQL Server container instead; LocalDB does not run on Debian. Follow [DATABASE_INTEGRATION.md](./DATABASE_INTEGRATION.md) for platform-specific setup, first-start database creation, and how to inspect the tables.
 
 ### 3. Prepare Brevo
 
@@ -96,7 +70,7 @@ Open `https://localhost:7165` if the browser does not open automatically. Enter 
 
 To run from Visual Studio instead, select the `https` launch profile and press **F5**. Stop and restart the app after changing user-secrets so it reloads the configuration.
 
-For SQL Server setup outside Windows LocalDB, see [DATABASE_INTEGRATION.md](./DATABASE_INTEGRATION.md). For more Brevo configuration and OTP limitations, see [BREVO_OTP_SETUP.md](./BREVO_OTP_SETUP.md).
+For database setup and a simple panel explanation, see [DATABASE_INTEGRATION.md](./DATABASE_INTEGRATION.md). For a visual explanation of how booking input becomes room status and history, see [the architecture and data-flow diagrams](./.github/modernize/assessment/engines/facts/architecture-diagram.md). For more Brevo configuration and OTP limitations, see [BREVO_OTP_SETUP.md](./BREVO_OTP_SETUP.md).
 
 ## Configuration and security notes
 

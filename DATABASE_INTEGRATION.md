@@ -1,63 +1,161 @@
-# Database Setup
+# Database Integration Guide
 
-KlassRoom stores rooms and reservations in Microsoft SQL Server. The separate `KlassRoom (Copy)(MariaDB Version)` copy retains the MariaDB implementation.
+## Short answer
 
-## Local development
+Yes. The current KlassRoom project uses **Microsoft SQL Server only** for room and reservation data. It does not use Google Sheets. On Windows, the Development settings default to SQL Server LocalDB. On your Debian machine, use the SQL Server Docker container and keep its connection string in .NET User Secrets.
 
-The Development configuration uses SQL Server LocalDB. Run the app from Visual Studio on Windows; the app creates the `KlassRoom` database, its tables, and the seven default rooms on first startup.
+## Explain it to a panelist
 
-To use a SQL Server instance instead, configure the connection string through .NET user-secrets:
+> “The browser does not connect directly to the database. It sends a request to the KlassRoom server. The server validates the request, uses EF Core to read or save data in Microsoft SQL Server, and sends the result back to the browser. SignalR updates the room map live.”
 
-```powershell
-dotnet user-secrets set "ConnectionStrings:KlassRoom" "Server=localhost,1433;Database=KlassRoom;User Id=sa;Password=YourStrongPassword;Encrypt=True;TrustServerCertificate=True"
-dotnet run
+Simple picture:
+
+```text
+Student
+  -> Dashboard in browser
+  -> ASP.NET Core app
+  -> EF Core and reservation store
+  -> Microsoft SQL Server
+  <- saved result
+  <- SignalR updates connected dashboards
 ```
 
-Set `Database:Provider` to `SqlServer` if overriding it in configuration. SQL Server is the only database provider supported by this application.
+## What goes into SQL Server?
 
-## SQL Server container
+| Table | What it represents |
+|---|---|
+| `Rooms` | The seven rooms available on the dashboard. |
+| `Reservations` | Each booking, including its schedule and status. Cancelled and expired rows are kept for history. |
 
-SQL Server is not supported as a native Debian installation. You can run Microsoft's SQL Server Linux container on a supported x86-64 Docker host. This repository includes `docker-compose.mssql.yml` to start SQL Server 2022 Developer Edition and persist its data in a named Docker volume.
+The database does **not** store the OTP or the profile form data:
 
-1. Install Docker Engine and Docker Compose on Debian.
-2. Set a strong SA password in the terminal and start the container:
+- OTP verification and resend limits are temporarily kept in the running app's memory.
+- The name, program, and section entered on the Profile page are kept in that browser's local storage.
 
-   ```bash
-   export MSSQL_SA_PASSWORD='Use-a-strong-local-password!'
-   sudo docker-compose -f docker-compose.mssql.yml up -d
-   ```
+## How the database connection works
 
-3. Configure the app with the container connection string, stored in .NET user-secrets rather than `appsettings.json`:
+1. `Program.cs` reads the configured SQL Server connection string.
+2. It registers EF Core with `UseSqlServer` and connects `KlassRoomDbContext` to SQL Server.
+3. `KlassRoomDbContext` describes the `Rooms` and `Reservations` tables and their relationship.
+4. `SqlServerReservationStore` uses EF Core to query or update those tables.
+5. The dashboard's live booking flow sends data to `RoomHub`; the hub calls the reservation store. The browser never sends SQL directly.
 
-   ```bash
-   dotnet user-secrets set "Database:Provider" "SqlServer"
-   dotnet user-secrets set "ConnectionStrings:KlassRoom" "Server=localhost,1433;Database=KlassRoom;User Id=sa;Password=YourStrongPassword;Encrypt=True;TrustServerCertificate=True"
-   dotnet run
-   ```
+The main code to explain is:
 
-Replace `YourStrongPassword` with the same password used for `MSSQL_SA_PASSWORD`. In this workspace, the generated SA password is in the ignored, owner-readable `.env` file and the matching connection string is in .NET user-secrets.
+| Code | Easy explanation |
+|---|---|
+| `Program.cs` | Chooses SQL Server and wires up EF Core. |
+| `Data/KlassRoomDbContext.cs` | Describes the database tables and the room-reservation relationship. |
+| `Services/IReservationStore.cs` | Defines the operations the rest of the app can ask the database layer to perform. |
+| `Services/SqlServerReservationStore.cs` | Performs the actual reservation reads and writes using EF Core. |
+| `Services/ReservationStoreInitializationService.cs` | Initializes the database when the app starts. |
+| `Hubs/RoomHub.cs` | Receives live room requests and asks the store to save or cancel reservations. |
 
-On first startup, the app creates the database, tables, and seven default rooms. The unique room constraint prevents two simultaneous reservations for the same room. The container uses the Developer edition, which is for development and testing only.
+## What happens the first time the app starts?
 
-In VS Code, use the **MS SQL: Connect** command, then connect to `localhost,1433` with **SQL Login**, user `sa`, and the local password in `.env`. Choose database `KlassRoom` after starting the app once, and enable **Trust server certificate** for this local development container. The extension stores saved credentials in VS Code's secret storage.
+The initialization service calls `SqlServerReservationStore.InitializeAsync`. That method:
 
-To stop SQL Server while retaining its data, run `sudo docker-compose -f docker-compose.mssql.yml down`. The named volume remains. To permanently remove the database data, use `sudo docker-compose -f docker-compose.mssql.yml down -v`; this deletes all database contents.
+1. Uses EF Core `EnsureCreatedAsync` to create the database and tables if they do not exist.
+2. Ensures the seven default rooms are present.
+3. Creates a filtered unique index so SQL Server rejects a second active reservation for the same room.
 
-The SQL Server container requires a supported x86-64 host and sufficient memory.
+This project currently uses `EnsureCreatedAsync`, **not EF Core migrations**. It creates a new schema, but it does not automatically update an existing database when the model changes. Migrations should be added before treating schema changes as a production upgrade process.
 
-## Reservation behavior
+## Run the SQL Server database on Debian
 
-1. The dashboard reads `GET /api/reservations`; the API loads active reservations from SQL Server.
-2. Submitting the form calls `POST /api/reservations`; a successful reservation is persisted in SQL Server.
-3. The map shows a room as reserved while its reservation is active. Reloading the site reads reservations from SQL Server.
-4. Canceling calls `DELETE /api/reservations/{id}` and marks the record `cancelled`; it remains available in history and no longer blocks the room.
-5. Expired reservations are marked `expired` during API reads and by a background cleanup check. They remain in SQL Server as history but no longer block a room.
+The repository includes `docker-compose.mssql.yml`. It runs SQL Server 2022 Developer Edition in a container, exposes it only on this computer at `localhost:1433`, and saves database files in a Docker volume.
 
-The dashboard's activity messages show reservations created during the current day and are cleared at the 9:00 PM daily reset. The reset marks active reservations `expired` and clears the room board without deleting reservation records. The **History** tab retains reservations, including expired and cancelled records. Its `Occupied` status is inferred from the scheduled start/end time; the app does not currently record physical room check-ins.
+### 1. Set the local SQL Server password
 
-Reservations must start in the future, be within the next 24 hours, and be between 5:00 AM and 9:00 PM. Only one active reservation is allowed per room.
+The Compose file needs an `MSSQL_SA_PASSWORD`. You can keep it in the ignored local `.env` file beside the Compose file:
 
-## Limitations
+```text
+MSSQL_SA_PASSWORD=REPLACE_WITH_A_STRONG_LOCAL_PASSWORD
+```
 
-- The account/profile prototype is not stored in SQL Server; only the room list and reservations are.
-- Microsoft sign-in is still a prototype. Reservation cancellation is not restricted to an authenticated owner.
+Replace the example with your own strong password. Do not commit `.env` or send the password in chat.
+
+### 2. Start SQL Server
+
+Run from the project directory:
+
+```bash
+docker compose -f docker-compose.mssql.yml up -d
+docker compose -f docker-compose.mssql.yml ps
+```
+
+The container is the database server. It is separate from the KlassRoom web app.
+
+### 3. Point KlassRoom at the container
+
+Run these commands from the directory containing `KlassRoom.csproj`. Use the same password that you gave SQL Server. The password prompt below does not display what you type:
+
+```bash
+dotnet user-secrets set "Database:Provider" "SqlServer"
+read -rsp "SQL Server SA password: " DB_PASSWORD
+printf '\n'
+dotnet user-secrets set "ConnectionStrings:KlassRoom" \
+  "Server=localhost,1433;Database=KlassRoom;User Id=sa;Password=${DB_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+unset DB_PASSWORD
+```
+
+User Secrets keeps these development settings outside the project files, so they are not committed with the source. It is not an encrypted production secret vault; protect your computer account and use your hosting provider's secret settings for deployment.
+
+### 4. Start the website
+
+```bash
+dotnet run --launch-profile https
+```
+
+Open `https://localhost:7165`. The first successful app startup initializes the `KlassRoom` database and its tables. If the app reports a SQL connection error, check that the container is running and that the connection string uses the correct password.
+
+For the VS Code SQL Server extension, connect to `localhost,1433` using SQL Login, user `sa`, and the local password. After the app starts, choose the `KlassRoom` database and trust the local development certificate.
+
+### Windows development
+
+The checked-in Development settings use `(localdb)\MSSQLLocalDB`, which is available on Windows with SQL Server LocalDB installed. **LocalDB is not available on Debian.** On Debian, use the Docker steps above so the local SQL Server connection overrides the Windows default.
+
+## What happens to reservation data?
+
+- A new booking is saved with status `reserved`.
+- A cancellation changes its status to `cancelled`; the row is not deleted.
+- When a reservation ends, a background service changes its status to `expired`.
+- At 9:00 p.m., the daily reset marks any remaining active reservations as expired. History rows remain in SQL Server.
+- The History page labels a reservation as `Occupied` based on its scheduled time. The app does not record physical room check-ins.
+
+The database enforces one active reservation per room. The application also checks availability before saving, and SQL Server's unique index protects against two near-simultaneous booking attempts.
+
+## Keep the database data
+
+Stopping the container does not delete the database:
+
+```bash
+docker compose -f docker-compose.mssql.yml down
+```
+
+The named Docker volume keeps the data for the next start. **Do not add `-v`** unless you intentionally want to permanently delete the database volume and all reservation history.
+
+## Common panel questions
+
+**Are we using Microsoft SQL Server?**
+Yes. The application registers EF Core with SQL Server, and `SqlServerReservationStore` reads and writes the room and reservation data.
+
+**Does the web browser connect to SQL Server?**
+No. The browser talks to the KlassRoom app. The app talks to SQL Server.
+
+**What does EF Core do?**
+It maps the app's C# database context and entities to SQL Server tables and turns the store's queries into database operations.
+
+**How do we prevent duplicate active bookings?**
+The store checks whether a room is already reserved. A unique filtered index in SQL Server is the final safeguard if two requests arrive at nearly the same time.
+
+**Do cancelled or expired reservations disappear?**
+No. Their status changes, but their rows stay in SQL Server so the History page can show them.
+
+**Are database migrations being used?**
+Not yet. The app currently uses `EnsureCreatedAsync` during initialization.
+
+**What is stored somewhere else?**
+Brevo sends OTP email, but OTP state is held temporarily in app memory. Profile details are stored in the browser's local storage. Neither is stored in the reservation tables.
+
+For the end-to-end explanation of login, booking, cancellation, and history, see [the workflow guide](./.github/modernize/assessment/engines/facts/business-workflows.md).
