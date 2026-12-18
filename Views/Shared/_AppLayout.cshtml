@@ -2,6 +2,7 @@
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "Index";
     var isDashboard = string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase);
     var isProfile = string.Equals(currentAction, "Profile", StringComparison.OrdinalIgnoreCase);
+    var isLogs = string.Equals(currentAction, "Logs", StringComparison.OrdinalIgnoreCase);
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -26,6 +27,12 @@
                  height="27"
                  class="app-header__logo" /><span class="app-header__wordmark">lassRoom</span>
         </a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <form asp-controller="Account" asp-action="SignOutAccount" method="post" class="app-header__signout">
+                <button type="submit">Sign out</button>
+            </form>
+        }
     </header>
 
     <main class="app-main">
@@ -58,6 +65,19 @@
                     </svg>
                 </span>
                 <span class="bottom-nav__label">Profile</span>
+            </a>
+
+            <a asp-controller="Home"
+               asp-action="Logs"
+               class="bottom-nav__item @(isLogs ? "is-active" : "")"
+               aria-current="@(isLogs ? "page" : null)">
+                <span class="bottom-nav__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 6h13M8 12h13M8 18h13" />
+                        <path d="M3 6h.01M3 12h.01M3 18h.01" />
+                    </svg>
+                </span>
+                <span class="bottom-nav__label">Logs</span>
             </a>
         </div>
     </nav>

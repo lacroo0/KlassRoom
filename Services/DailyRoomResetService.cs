@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace KlassRoom.Services;
 
 public sealed class DailyRoomResetService(
-    IRoomReservationStore reservationStore,
+    RoomReservationBroadcaster broadcaster,
     IHubContext<RoomHub> hub,
     ILogger<DailyRoomResetService> logger) : BackgroundService
 {
@@ -19,10 +19,9 @@ public sealed class DailyRoomResetService(
             var remaining = resetAt - DateTime.Now;
             if (remaining <= TimeSpan.Zero)
             {
-                reservationStore.ClearAll();
-                var snapshot = reservationStore.GetActive();
+                var snapshot = await broadcaster.GetTodayAsync(stoppingToken);
                 await hub.Clients.All.SendAsync("DailyReset", snapshot, stoppingToken);
-                logger.LogInformation("Daily room reservations reset at {ResetTime}.", resetAt);
+                logger.LogInformation("The daily reservation board reset at {ResetTime}.", resetAt);
                 resetAt = resetAt.AddDays(1);
                 warningSent = false;
                 lastCountdownSecond = -1;
@@ -32,7 +31,7 @@ public sealed class DailyRoomResetService(
                 if (!warningSent && remaining <= TimeSpan.FromMinutes(1))
                 {
                     warningSent = true;
-                    logger.LogWarning("Daily room reservations and dashboard logs will be cleared at 9:00 PM.");
+                    logger.LogWarning("The daily reservation board and dashboard logs will reset at 9:00 PM.");
                     await hub.Clients.All.SendAsync("DailyResetWarning", cancellationToken: stoppingToken);
                 }
 

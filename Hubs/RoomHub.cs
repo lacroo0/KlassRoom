@@ -1,9 +1,14 @@
 using KlassRoom.Models;
+using KlassRoom.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace KlassRoom.Hubs;
 
-public sealed class RoomHub(IRoomReservationStore store) : Hub
+[Authorize(Policy = "KlassRoomAccess")]
+public sealed class RoomHub(
+    IReservationStore reservationStore,
+    RoomReservationBroadcaster broadcaster) : Hub
 {
     private static readonly HashSet<string> RoomIds = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -12,19 +17,27 @@ public sealed class RoomHub(IRoomReservationStore store) : Hub
 
     public Task<IReadOnlyDictionary<string, RoomReservation>> GetReservations()
     {
-        return Task.FromResult(store.GetActive());
+        return broadcaster.GetTodayAsync(Context.ConnectionAborted);
+    }
+
+    public async Task<IReadOnlyList<RoomReservation>> GetReservationHistory()
+    {
+        var reservations = await reservationStore.GetReservationHistoryAsync(
+            DateTime.Now,
+            Context.ConnectionAborted);
+        return reservations.Select(RoomReservation.From).ToArray();
     }
 
     public Task<DailyResetStatus> GetDailyResetStatus()
     {
-        var serverNow = DateTimeOffset.Now;
-        var resetAt = serverNow.LocalDateTime.Date.AddHours(21);
-        if (serverNow.LocalDateTime >= resetAt)
+        var now = DateTimeOffset.Now;
+        var resetAt = now.LocalDateTime.Date.AddHours(21);
+        if (now.LocalDateTime >= resetAt)
         {
             resetAt = resetAt.AddDays(1);
         }
 
-        return Task.FromResult(new DailyResetStatus(serverNow, new DateTimeOffset(resetAt)));
+        return Task.FromResult(new DailyResetStatus(now, new DateTimeOffset(resetAt)));
     }
 
     public async Task ReserveRoom(RoomReservation reservation)
@@ -33,23 +46,27 @@ public sealed class RoomHub(IRoomReservationStore store) : Hub
         if (reservation is null
             || !RoomIds.Contains(roomId)
             || string.IsNullOrWhiteSpace(reservation.Section)
+            || reservation.Section.Length > 50
             || string.IsNullOrWhiteSpace(reservation.Professor)
+            || reservation.Professor.Length > 100
             || string.IsNullOrWhiteSpace(reservation.Subject)
+            || reservation.Subject.Length > 150
             || !TimeSpan.TryParseExact(reservation.StartTime, "hh\\:mm", null, out var startTime)
             || !TimeSpan.TryParseExact(reservation.EndTime, "hh\\:mm", null, out var endTime))
         {
             throw new HubException("Enter valid reservation details.");
         }
 
-        var currentTime = DateTimeOffset.Now.TimeOfDay;
-        if (currentTime < TimeSpan.FromHours(5) + TimeSpan.FromMinutes(1)
-            || currentTime >= TimeSpan.FromHours(21) + TimeSpan.FromMinutes(1))
+        var now = DateTime.Now;
+        var currentTime = now.TimeOfDay;
+        var openingTime = TimeSpan.FromHours(5) + TimeSpan.FromMinutes(1);
+        var closingTime = TimeSpan.FromHours(21);
+        if (currentTime < openingTime || currentTime >= closingTime + TimeSpan.FromMinutes(1))
         {
             throw new HubException("Reservations are unavailable from 9:01 PM until 5:00 AM.");
         }
 
-        if (startTime < TimeSpan.FromHours(5) + TimeSpan.FromMinutes(1)
-            || endTime > TimeSpan.FromHours(21))
+        if (startTime < openingTime || endTime > closingTime)
         {
             throw new HubException("Reservations are only allowed between 5:01 AM and 9:00 PM.");
         }
@@ -59,23 +76,36 @@ public sealed class RoomHub(IRoomReservationStore store) : Hub
             throw new HubException("End Time must be later than Start Time.");
         }
 
-        if (endTime <= currentTime)
+        if (startTime <= currentTime)
         {
-            throw new HubException("The reservation end time must be later than the current time.");
+            throw new HubException("Choose a start time in the future.");
         }
 
-        reservation = reservation with
-        {
-            RoomId = roomId.ToUpperInvariant(),
-            ReservedAt = DateTimeOffset.Now
-        };
+        var result = await reservationStore.CreateReservationAsync(
+            new CreateReservationRequest
+            {
+                RoomCode = roomId.ToUpperInvariant(),
+                ProgramAndSection = reservation.Section.Trim(),
+                Professor = reservation.Professor.Trim(),
+                Subject = reservation.Subject.Trim(),
+                ReservationDate = DateOnly.FromDateTime(now),
+                StartTime = startTime,
+                EndTime = endTime
+            },
+            now,
+            Context.ConnectionAborted);
 
-        if (!store.TryReserve(reservation))
+        if (result.Status != ReservationCreateStatus.Created)
         {
-            throw new HubException("This room is already reserved.");
+            throw new HubException(result.Status switch
+            {
+                ReservationCreateStatus.RoomNotFound => "That room is not available in the room list.",
+                ReservationCreateStatus.RoomAlreadyReserved => "This room is already reserved.",
+                _ => "The reservation could not be created."
+            });
         }
 
-        await Clients.All.SendAsync("RoomReservationsUpdated", store.GetActive());
+        await broadcaster.BroadcastTodayAsync(Context.ConnectionAborted);
     }
 
     public async Task CancelRoom(string roomId)
@@ -85,7 +115,20 @@ public sealed class RoomHub(IRoomReservationStore store) : Hub
             throw new HubException("A room ID is required.");
         }
 
-        store.TryCancel(roomId);
-        await Clients.All.SendAsync("RoomReservationsUpdated", store.GetActive());
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var reservation = (await reservationStore.GetActiveReservationsAsync(
+                DateTime.Now,
+                Context.ConnectionAborted))
+            .SingleOrDefault(item =>
+                item.ReservationDate == today
+                && string.Equals(item.RoomCode, roomId.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (reservation is null
+            || !await reservationStore.DeleteReservationAsync(reservation.Id, Context.ConnectionAborted))
+        {
+            throw new HubException("This reservation no longer exists.");
+        }
+
+        await broadcaster.BroadcastTodayAsync(Context.ConnectionAborted);
     }
 }
