@@ -513,24 +513,58 @@
         renderDailyResetCountdown();
     }
 
+    const cancelConfirmModal = document.querySelector("[data-cancel-confirm-modal]");
+    const cancelConfirmRoomEl = cancelConfirmModal?.querySelector("[data-cancel-confirm-room]");
+    const cancelConfirmSubmitBtn = cancelConfirmModal?.querySelector("[data-cancel-confirm-submit]");
+    const cancelConfirmDismissBtns = cancelConfirmModal
+        ? Array.from(cancelConfirmModal.querySelectorAll("[data-cancel-confirm-dismiss]"))
+        : [];
+
+    function closeCancelConfirmModal() {
+        if (!cancelConfirmModal) return;
+        cancelConfirmModal.hidden = true;
+    }
+
+    cancelConfirmDismissBtns.forEach((btn) => btn.addEventListener("click", closeCancelConfirmModal));
+
     if (cancelBtn) {
-        cancelBtn.addEventListener("click", async () => {
+        cancelBtn.addEventListener("click", () => {
+            if (!activeRoomBtn) return;
+            if (cancelConfirmRoomEl) {
+                const roomName = activeRoomBtn.getAttribute("data-room-name")
+                    || activeRoomBtn.querySelector(".room-card__name")?.textContent?.trim()
+                    || "this room";
+                cancelConfirmRoomEl.textContent = roomName;
+            }
+            if (cancelConfirmModal) {
+                cancelConfirmModal.hidden = false;
+            }
+        });
+    }
+
+    if (cancelConfirmSubmitBtn) {
+        cancelConfirmSubmitBtn.addEventListener("click", async () => {
             if (!activeRoomBtn) return;
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
 
             if (!liveConnection || liveConnection.state !== signalR.HubConnectionState.Connected) {
+                closeCancelConfirmModal();
                 if (detailsNoticeEl) detailsNoticeEl.textContent = "Live updates are not connected. Please try again.";
                 return;
             }
 
+            cancelConfirmSubmitBtn.disabled = true;
             cancelBtn.disabled = true;
             try {
                 await liveConnection.invoke("CancelRoom", roomId);
+                closeCancelConfirmModal();
                 closeModal();
             } catch (error) {
                 console.error("Could not cancel the reservation.", error);
+                closeCancelConfirmModal();
                 if (detailsNoticeEl) detailsNoticeEl.textContent = error?.message || "Could not cancel the reservation. Please try again.";
             } finally {
+                cancelConfirmSubmitBtn.disabled = false;
                 cancelBtn.disabled = false;
             }
         });

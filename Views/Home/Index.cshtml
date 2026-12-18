@@ -312,6 +312,28 @@
     </div>
 </div>
 
+<div class="room-modal room-modal--confirm" data-cancel-confirm-modal hidden role="dialog" aria-modal="true" aria-labelledby="cancel-confirm-title">
+    <div class="room-modal__backdrop" data-cancel-confirm-dismiss></div>
+    <div class="room-modal__dialog room-modal__dialog--confirm">
+        <div class="room-modal__header">
+            <h2 class="room-modal__title" id="cancel-confirm-title">Cancel Reservation?</h2>
+            <button type="button" class="room-modal__close" data-cancel-confirm-dismiss aria-label="Close confirmation">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+            </button>
+        </div>
+        <p class="room-modal__confirm-text">
+            Are you sure you want to cancel the reservation for <strong data-cancel-confirm-room>this room</strong>?
+        </p>
+        <div class="room-modal__confirm-actions">
+            <button type="button" class="room-modal__secondary-btn" data-cancel-confirm-dismiss>Keep Reservation</button>
+            <button type="button" class="room-modal__primary-btn" data-cancel-confirm-submit>Yes, Cancel</button>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
     <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
     <script src="~/js/dashboard.js" asp-append-version="true"></script>
