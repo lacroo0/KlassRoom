@@ -21,6 +21,10 @@ public interface IReservationStore
         DateTime localNow,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<ReservationResponse>> GetReservationHistoryAsync(
+        DateTime localNow,
+        CancellationToken cancellationToken);
+
     Task<ReservationCreateResult> CreateReservationAsync(
         CreateReservationRequest request,
         DateTime localNow,

@@ -80,6 +80,21 @@ public sealed class SqlServerReservationStore : IReservationStore
         return reservations.Select(ToResponse).ToArray();
     }
 
+    public async Task<IReadOnlyList<ReservationResponse>> GetReservationHistoryAsync(
+        DateTime localNow,
+        CancellationToken cancellationToken)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        await ExpireReservationsAsync(db, localNow, cancellationToken);
+
+        var reservations = await db.Reservations
+            .AsNoTracking()
+            .OrderByDescending(reservation => reservation.CreatedAt)
+            .ThenByDescending(reservation => reservation.Id)
+            .ToArrayAsync(cancellationToken);
+        return reservations.Select(ToResponse).ToArray();
+    }
+
     public async Task<ReservationCreateResult> CreateReservationAsync(
         CreateReservationRequest request,
         DateTime localNow,
@@ -135,13 +150,15 @@ public sealed class SqlServerReservationStore : IReservationStore
     {
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var reservation = await db.Reservations
-            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+            .SingleOrDefaultAsync(
+                item => item.Id == id && item.Status == "reserved",
+                cancellationToken);
         if (reservation is null)
         {
             return false;
         }
 
-        db.Reservations.Remove(reservation);
+        reservation.Status = "cancelled";
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }

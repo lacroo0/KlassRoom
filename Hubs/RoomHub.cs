@@ -20,6 +20,14 @@ public sealed class RoomHub(
         return broadcaster.GetTodayAsync(Context.ConnectionAborted);
     }
 
+    public async Task<IReadOnlyList<RoomReservation>> GetReservationHistory()
+    {
+        var reservations = await reservationStore.GetReservationHistoryAsync(
+            DateTime.Now,
+            Context.ConnectionAborted);
+        return reservations.Select(RoomReservation.From).ToArray();
+    }
+
     public Task<DailyResetStatus> GetDailyResetStatus()
     {
         var now = DateTimeOffset.Now;

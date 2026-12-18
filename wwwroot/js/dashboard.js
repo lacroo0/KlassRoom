@@ -55,9 +55,6 @@
     let serverClockOffsetMs = 0;
     let serverClockSynced = false;
     let refreshTimeoutId = null;
-    let dailyResetAt = 0;
-    let dailyResetWarningFor = 0;
-    let dailyResetCountdownLogEl = null;
     const refreshIntervalMs = 60000;
     let nextRefreshAt = (Math.floor(Date.now() / refreshIntervalMs) + 1) * refreshIntervalMs;
 
@@ -117,7 +114,7 @@
         Object.entries(nextReservations).forEach(([roomId, info]) => {
             const previousReservation = reservations.get(roomId);
             if (appendNewLogs && previousReservation?.reservedAt !== info.reservedAt) {
-                appendReservationLog(info.section, roomId, info.startTime, info.endTime);
+                appendReservationLog(info.section, roomId, info.startTime, info.endTime, info.reservedAt);
             }
         });
 
@@ -385,39 +382,17 @@
         return `${hour12}:${mStr} ${suffix}`;
     }
 
-    function appendSystemLog(messageText) {
-        if (!logsListEl) return null;
-
-        const now = getServerNow();
-        const nowHours = now.getHours();
-        const nowMinutes = String(now.getMinutes()).padStart(2, "0");
-        const nowSuffix = nowHours >= 12 ? "pm" : "am";
-        const item = document.createElement("li");
-        item.className = "dash-logs__item";
-
-        const time = document.createElement("span");
-        time.className = "log-time";
-        time.textContent = `${nowHours % 12 || 12}:${nowMinutes} ${nowSuffix}`;
-
-        const message = document.createElement("span");
-        message.className = "log-desc";
-        message.textContent = messageText;
-        item.append(time, " ", message);
-        logsListEl.append(item);
-        if (logsListEl.parentElement) {
-            logsListEl.parentElement.scrollTop = logsListEl.parentElement.scrollHeight;
-        }
-        return item;
-    }
-
-    function appendReservationLog(section, roomId, startTime, endTime) {
+    function appendReservationLog(section, roomId, startTime, endTime, reservedAt = null) {
         if (!logsListEl) return;
 
-        const now = getServerNow();
+        const now = reservedAt ? new Date(reservedAt) : getServerNow();
         const nowHours = now.getHours();
         const nowMinutes = String(now.getMinutes()).padStart(2, "0");
         const nowSuffix = nowHours >= 12 ? "pm" : "am";
-        const nowTime = `${nowHours % 12 || 12}:${nowMinutes} ${nowSuffix}`;
+        const timeText = `${nowHours % 12 || 12}:${nowMinutes} ${nowSuffix}`;
+        const nowTime = now.toDateString() === getServerNow().toDateString()
+            ? timeText
+            : `${now.toLocaleDateString([], { month: "short", day: "numeric" })} ${timeText}`;
 
         const li = document.createElement("li");
         li.className = "dash-logs__item";
@@ -447,6 +422,26 @@
         if (logsListEl.parentElement) {
             logsListEl.parentElement.scrollTop = logsListEl.parentElement.scrollHeight;
         }
+    }
+
+    async function refreshReservationLogs() {
+        const history = await liveConnection.invoke("GetReservationHistory");
+        if (!Array.isArray(history)) {
+            throw new Error("The server returned an invalid reservation history.");
+        }
+
+        if (!logsListEl) return;
+        logsListEl.replaceChildren();
+        history
+            .sort((left, right) => Date.parse(left.reservedAt) - Date.parse(right.reservedAt))
+            .forEach((reservation) => {
+                appendReservationLog(
+                    reservation.section,
+                    reservation.roomId,
+                    reservation.startTime,
+                    reservation.endTime,
+                    reservation.reservedAt);
+            });
     }
 
     if (cancelBtn) {
@@ -502,13 +497,6 @@
         if (hoursClosedEl) hoursClosedEl.hidden = isOpen;
     }
 
-    function getNextLocalResetTime() {
-        const resetAt = new Date();
-        resetAt.setHours(21, 0, 0, 0);
-        if (Date.now() >= resetAt.getTime()) resetAt.setDate(resetAt.getDate() + 1);
-        return resetAt.getTime();
-    }
-
     async function refreshDailyResetStatus() {
         const status = await liveConnection.invoke("GetDailyResetStatus");
         const serverNow = Date.parse(status.serverNow);
@@ -519,35 +507,9 @@
 
         serverClockOffsetMs = serverNow - Date.now();
         serverClockSynced = true;
-        dailyResetAt = resetAt;
-        updateDailyResetCountdown();
         updateReservationAvailability();
         updateRefreshCountdown();
         scheduleReservationRefresh();
-    }
-
-    function updateDailyResetCountdown(secondsRemaining) {
-        if (typeof secondsRemaining === "number") {
-            const message = `Daily reset in ${secondsRemaining} seconds`;
-            if (!dailyResetCountdownLogEl || !dailyResetCountdownLogEl.isConnected) {
-                dailyResetCountdownLogEl = appendSystemLog(message);
-            } else {
-                const description = dailyResetCountdownLogEl.querySelector(".log-desc");
-                if (description) description.textContent = message;
-            }
-            return;
-        }
-
-        if (!dailyResetAt) return;
-        const remaining = dailyResetAt - (Date.now() + serverClockOffsetMs);
-        if (remaining <= 0) return;
-        if (remaining <= 60000 && dailyResetWarningFor !== dailyResetAt) {
-            dailyResetWarningFor = dailyResetAt;
-            appendSystemLog("Warning: Today's reservation board and logs reset at 9:00 PM.");
-        }
-        if (remaining <= 10000) {
-            updateDailyResetCountdown(Math.ceil(remaining / 1000));
-        }
     }
 
     async function refreshReservations(appendNewLogs = false) {
@@ -569,6 +531,7 @@
 
         try {
             await refreshReservations();
+            await refreshReservationLogs();
             await refreshDailyResetStatus();
         } catch (error) {
             console.error("Could not load dashboard data from the server.", error);
@@ -595,9 +558,9 @@
             syncSummary();
             if (liveConnection && liveConnection.state === signalR.HubConnectionState.Connected) {
                 try {
-                    await refreshReservations(true);
+                    await refreshReservations();
+                    await refreshReservationLogs();
                     await refreshDailyResetStatus();
-                    appendSystemLog("Latest room updates received");
                 } catch (error) {
                     console.error("Could not reconcile dashboard data with the current time.", error);
                 }
@@ -616,21 +579,10 @@
             .build();
 
         liveConnection.on("RoomReservationsUpdated", (snapshot) => applyReservations(snapshot, true));
-        liveConnection.on("DailyResetWarning", () => {
-            if (!dailyResetAt) dailyResetAt = getNextLocalResetTime();
-            if (dailyResetWarningFor !== dailyResetAt) {
-                dailyResetWarningFor = dailyResetAt;
-                appendSystemLog("Warning: Today's reservation board and logs reset at 9:00 PM.");
-            }
-        });
-        liveConnection.on("DailyResetCountdown", (secondsRemaining) => updateDailyResetCountdown(secondsRemaining));
         liveConnection.on("DailyReset", async (snapshot) => {
-            if (logsListEl) logsListEl.replaceChildren();
-            dailyResetCountdownLogEl = null;
-            dailyResetWarningFor = 0;
             applyReservations(snapshot);
-            appendSystemLog("Daily room schedule reset");
             try {
+                await refreshReservationLogs();
                 await refreshDailyResetStatus();
             } catch (error) {
                 console.error("Could not load the next daily reset time.", error);
@@ -643,6 +595,7 @@
         liveConnection.onreconnected(async () => {
             try {
                 await refreshReservations();
+                await refreshReservationLogs();
                 await refreshDailyResetStatus();
             } catch (error) {
                 console.error("Could not refresh dashboard data after reconnecting.", error);
@@ -665,7 +618,6 @@
         syncRoomStatuses();
         syncSummary();
         updateRefreshCountdown();
-        updateDailyResetCountdown();
         updateReservationAvailability();
     }, 1000);
     scheduleReservationRefresh();

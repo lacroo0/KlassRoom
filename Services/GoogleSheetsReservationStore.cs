@@ -45,7 +45,6 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
     private readonly string _spreadsheetId;
     private readonly SemaphoreSlim _operationLock = new(1, 1);
     private readonly HashSet<string> _roomCodes = new(StringComparer.OrdinalIgnoreCase);
-    private int _reservationsSheetId;
     private bool _initialized;
 
     public GoogleSheetsReservationStore(IConfiguration configuration)
@@ -139,11 +138,6 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
                 .Get(_spreadsheetId)
                 .ExecuteAsync(cancellationToken);
 
-            _reservationsSheetId = spreadsheet.Sheets?
-                .SingleOrDefault(sheet => sheet.Properties?.Title == ReservationsTab)?
-                .Properties?.SheetId
-                ?? throw new InvalidOperationException($"The '{ReservationsTab}' sheet tab was not created.");
-
             await EnsureSheetHeadersAsync(
                 $"{RoomsTab}!A1:C",
                 RoomHeaders,
@@ -200,6 +194,34 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
                 .Select(row => row.Reservation)
                 .OrderBy(reservation => reservation.ReservationDate)
                 .ThenBy(reservation => reservation.StartTime)
+                .ToArray();
+        }
+        finally
+        {
+            _operationLock.Release();
+        }
+    }
+
+    public async Task<IReadOnlyList<ReservationResponse>> GetReservationHistoryAsync(
+        DateTime localNow,
+        CancellationToken cancellationToken)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+        await _operationLock.WaitAsync(cancellationToken);
+        try
+        {
+            var rows = await ReadReservationsAsync(cancellationToken);
+            var expiredRows = rows
+                .Where(row => IsActiveAndExpired(row.Reservation, localNow))
+                .ToArray();
+            await MarkRowsExpiredAsync(expiredRows, cancellationToken);
+
+            return rows
+                .Select(row => IsActiveAndExpired(row.Reservation, localNow)
+                    ? row.Reservation with { Status = "expired" }
+                    : row.Reservation)
+                .OrderByDescending(reservation => reservation.CreatedAt)
+                .ThenByDescending(reservation => reservation.Id)
                 .ToArray();
         }
         finally
@@ -293,13 +315,18 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         try
         {
             var row = (await ReadReservationsAsync(cancellationToken))
-                .SingleOrDefault(item => item.Reservation.Id == id);
+                .SingleOrDefault(item =>
+                    item.Reservation.Id == id
+                    && item.Reservation.Status == "reserved");
             if (row is null)
             {
                 return false;
             }
 
-            await DeleteRowsAsync([row.SheetRowNumber], cancellationToken);
+            await UpdateValuesAsync(
+                $"'{ReservationsTab}'!I{row.SheetRowNumber}",
+                [[(object)"cancelled"]],
+                cancellationToken);
             return true;
         }
         finally
@@ -451,38 +478,6 @@ public sealed class GoogleSheetsReservationStore : IReservationStore
         }
 
         return reservations;
-    }
-
-    private async Task DeleteRowsAsync(
-        IEnumerable<int> sheetRowNumbers,
-        CancellationToken cancellationToken)
-    {
-        var requests = sheetRowNumbers
-            .Distinct()
-            .OrderDescending()
-            .Select(rowNumber => new Request
-            {
-                DeleteDimension = new DeleteDimensionRequest
-                {
-                    Range = new DimensionRange
-                    {
-                        SheetId = _reservationsSheetId,
-                        Dimension = "ROWS",
-                        StartIndex = rowNumber - 1,
-                        EndIndex = rowNumber
-                    }
-                }
-            })
-            .ToList();
-
-        if (requests.Count == 0)
-        {
-            return;
-        }
-
-        await _sheetsService.Spreadsheets
-            .BatchUpdate(new BatchUpdateSpreadsheetRequest { Requests = requests }, _spreadsheetId)
-            .ExecuteAsync(cancellationToken);
     }
 
     private async Task MarkRowsExpiredAsync(

@@ -1,0 +1,73 @@
+@model IReadOnlyList<KlassRoom.Models.ReservationHistoryItem>
+
+@{
+    Layout = "_AppLayout";
+    ViewData["Title"] = "Reservation Logs";
+}
+
+<section class="history-page" aria-labelledby="history-title">
+    <header class="history-page__header">
+        <div>
+            <p class="history-page__eyebrow">ROOM ACTIVITY</p>
+            <h1 id="history-title" class="history-page__title">Reservation history</h1>
+            <p class="history-page__description">
+                Reservations stay here after they expire or are cancelled.
+            </p>
+        </div>
+        <span class="history-page__count">@Model.Count record@(Model.Count == 1 ? "" : "s")</span>
+    </header>
+
+    <p class="history-page__note">
+        “Occupied” is based on the scheduled time. KlassRoom does not currently record physical room check-ins.
+    </p>
+
+    @if (Model.Count == 0)
+    {
+        <div class="history-empty" role="status">
+            <h2>No reservation history yet</h2>
+            <p>New and past reservations will appear here.</p>
+        </div>
+    }
+    else
+    {
+        <ol class="history-list" aria-label="Reservation history">
+            @foreach (var entry in Model)
+            {
+                var reservation = entry.Reservation;
+                <li class="history-card">
+                    <div class="history-card__top">
+                        <div>
+                            <span class="history-card__room">Room @reservation.RoomCode</span>
+                            <span class="history-card__section">@reservation.ProgramAndSection</span>
+                        </div>
+                        <span class="history-status history-status--@entry.StatusClass">
+                            @entry.ActivityStatus
+                        </span>
+                    </div>
+
+                    <div class="history-card__details">
+                        <div>
+                            <span class="history-card__label">Professor</span>
+                            <span class="history-card__value">@reservation.Professor</span>
+                        </div>
+                        <div>
+                            <span class="history-card__label">Subject</span>
+                            <span class="history-card__value">@reservation.Subject</span>
+                        </div>
+                        <div>
+                            <span class="history-card__label">Scheduled</span>
+                            <span class="history-card__value">
+                                @reservation.ReservationDate.ToString("MMM d, yyyy") ·
+                                @reservation.StartTime.ToString(@"hh\:mm")–@reservation.EndTime.ToString(@"hh\:mm")
+                            </span>
+                        </div>
+                        <div>
+                            <span class="history-card__label">Reserved on</span>
+                            <span class="history-card__value">@entry.ReservedAtLocal.ToString("MMM d, yyyy · h:mm tt")</span>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ol>
+    }
+</section>
