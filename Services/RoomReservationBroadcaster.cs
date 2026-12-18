@@ -25,6 +25,11 @@ public sealed class RoomReservationBroadcaster(
                 StringComparer.OrdinalIgnoreCase);
     }
 
+    public Task<int> ResetDailyReservationsAsync(CancellationToken cancellationToken)
+    {
+        return reservationStore.ResetDailyReservationsAsync(cancellationToken);
+    }
+
     public async Task BroadcastTodayAsync(CancellationToken cancellationToken)
     {
         var snapshot = await GetTodayAsync(cancellationToken);

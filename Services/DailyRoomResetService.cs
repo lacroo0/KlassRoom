@@ -19,9 +19,13 @@ public sealed class DailyRoomResetService(
             var remaining = resetAt - DateTime.Now;
             if (remaining <= TimeSpan.Zero)
             {
+                var clearedReservations = await broadcaster.ResetDailyReservationsAsync(stoppingToken);
                 var snapshot = await broadcaster.GetTodayAsync(stoppingToken);
                 await hub.Clients.All.SendAsync("DailyReset", snapshot, stoppingToken);
-                logger.LogInformation("The daily reservation board reset at {ResetTime}.", resetAt);
+                logger.LogInformation(
+                    "The daily board reset at {ResetTime}; {ReservationCount} reservation(s) were cleared while history was retained.",
+                    resetAt,
+                    clearedReservations);
                 resetAt = resetAt.AddDays(1);
                 warningSent = false;
                 lastCountdownSecond = -1;
@@ -31,7 +35,8 @@ public sealed class DailyRoomResetService(
                 if (!warningSent && remaining <= TimeSpan.FromMinutes(1))
                 {
                     warningSent = true;
-                    logger.LogWarning("The daily reservation board and dashboard logs will reset at 9:00 PM.");
+                    logger.LogWarning(
+                        "Daily refresh at 9:00 PM. All reservations and room details will be cleared; reservation history will remain.");
                     await hub.Clients.All.SendAsync("DailyResetWarning", cancellationToken: stoppingToken);
                 }
 

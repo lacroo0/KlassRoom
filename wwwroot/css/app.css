@@ -191,6 +191,16 @@ body {
     white-space: nowrap;
 }
 
+.dash-logs__item--warning {
+    color: #b45309;
+    white-space: normal;
+}
+
+.log-warning {
+    color: #b45309;
+    font-weight: 600;
+}
+
 .log-time {
     color: #6b7280;
 }
@@ -209,7 +219,8 @@ body {
     font-weight: 600;
 }
 
-.log-window {
+.log-window,
+.log-warning {
     color: #b45309;
     font-weight: 600;
 }

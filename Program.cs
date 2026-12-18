@@ -109,32 +109,25 @@ builder.Services.AddAuthorization(options =>
     }
 });
 
-var databaseProvider = builder.Configuration["Database:Provider"] ?? "GoogleSheets";
-switch (databaseProvider.Trim().ToLowerInvariant())
+var databaseProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
+if (!string.Equals(databaseProvider.Trim(), "SqlServer", StringComparison.OrdinalIgnoreCase))
 {
-    case "googlesheets":
-        builder.Services.AddSingleton<GoogleSheetsReservationStore>();
-        builder.Services.AddSingleton<IReservationStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<GoogleSheetsReservationStore>());
-        break;
-    case "sqlserver":
-        var connectionString = builder.Configuration.GetConnectionString("KlassRoom");
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException(
-                "Set ConnectionStrings:KlassRoom to a Microsoft SQL Server connection string.");
-        }
-
-        builder.Services.AddDbContextFactory<KlassRoomDbContext>(options =>
-            options.UseSqlServer(connectionString));
-        builder.Services.AddSingleton<SqlServerReservationStore>();
-        builder.Services.AddSingleton<IReservationStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<SqlServerReservationStore>());
-        break;
-    default:
-        throw new InvalidOperationException(
-            $"Unsupported Database:Provider '{databaseProvider}'. Use 'GoogleSheets' or 'SqlServer'.");
+    throw new InvalidOperationException(
+        $"Unsupported Database:Provider '{databaseProvider}'. This app supports only 'SqlServer'.");
 }
+
+var connectionString = builder.Configuration.GetConnectionString("KlassRoom");
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "Set ConnectionStrings:KlassRoom to a Microsoft SQL Server connection string.");
+}
+
+builder.Services.AddDbContextFactory<KlassRoomDbContext>(options =>
+    options.UseSqlServer(connectionString));
+builder.Services.AddSingleton<SqlServerReservationStore>();
+builder.Services.AddSingleton<IReservationStore>(serviceProvider =>
+    serviceProvider.GetRequiredService<SqlServerReservationStore>());
 
 builder.Services.AddHostedService<DailyRoomResetService>();
 builder.Services.AddHostedService<ReservationStoreInitializationService>();

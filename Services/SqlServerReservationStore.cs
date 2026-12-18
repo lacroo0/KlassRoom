@@ -171,6 +171,16 @@ public sealed class SqlServerReservationStore : IReservationStore
         return await ExpireReservationsAsync(db, localNow, cancellationToken);
     }
 
+    public async Task<int> ResetDailyReservationsAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
+        return await db.Reservations
+            .Where(reservation => reservation.Status == "reserved")
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(reservation => reservation.Status, "expired"),
+                cancellationToken);
+    }
+
     private static Task<int> ExpireReservationsAsync(
         KlassRoomDbContext db,
         DateTime localNow,

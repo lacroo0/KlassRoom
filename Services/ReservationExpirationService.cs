@@ -1,4 +1,3 @@
-using Google;
 using Microsoft.Data.SqlClient;
 
 namespace KlassRoom.Services
@@ -36,17 +35,9 @@ namespace KlassRoom.Services
                         await _reservationBroadcaster.BroadcastTodayAsync(stoppingToken);
                     }
                 }
-                catch (GoogleApiException exception)
-                {
-                    _logger.LogError(exception, "Could not remove expired room reservations.");
-                }
-                catch (HttpRequestException exception)
-                {
-                    _logger.LogError(exception, "Could not connect to Google Sheets while removing expired reservations.");
-                }
                 catch (InvalidDataException exception)
                 {
-                    _logger.LogError(exception, "The Google Sheets reservation data is invalid.");
+                    _logger.LogError(exception, "The reservation data is invalid.");
                 }
                 catch (SqlException exception)
                 {
