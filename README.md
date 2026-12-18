@@ -22,10 +22,9 @@ KlassRoom provides a live room map, room reservations, reservation history, and 
 
 ### 1. Get the project and check prerequisites
 
-Open the solution/project folder in Visual Studio, or open PowerShell and change to the directory containing `KlassRoom.csproj`:
+Open the solution/project folder in Visual Studio, or open PowerShell in the directory containing `KlassRoom.csproj`:
 
 ```powershell
-Set-Location 'G:\Documents\PROGRAMMING\PROJECTS\ADET PROJECT\KlassRoom'
 dotnet --version
 sqllocaldb info MSSQLLocalDB
 ```
@@ -50,7 +49,7 @@ No manual database creation is needed. On first app startup, KlassRoom creates t
 
 1. Start the app once so it creates the database, or start LocalDB with `sqllocaldb start MSSQLLocalDB`.
 2. Open SSMS and connect to **Database Engine** with:
-   - **Server name:** `(localdb)\\MSSQLLocalDB`
+   - **Server name:** `(localdb)\MSSQLLocalDB`
    - **Authentication:** Windows Authentication
 3. In Object Explorer, right-click **Databases** and choose **Refresh**. Expand `KlassRoom` → **Tables** to see `dbo.Rooms` and `dbo.Reservations`.
 4. To inspect reservation rows, right-click `dbo.Reservations` → **Select Top 1000 Rows**, or open a new query connected to `KlassRoom` and run:
@@ -59,7 +58,7 @@ No manual database creation is needed. On first app startup, KlassRoom creates t
    SELECT * FROM dbo.Reservations ORDER BY CreatedAt DESC;
    ```
 
-If the database does not appear, confirm the app has started successfully and that SSMS is connected to `(localdb)\\MSSQLLocalDB` using Windows Authentication.
+If the database does not appear, confirm the app has started successfully and that SSMS is connected to `(localdb)\MSSQLLocalDB` using Windows Authentication.
 
 ### 3. Prepare Brevo
 
@@ -104,5 +103,3 @@ For SQL Server setup outside Windows LocalDB, see [DATABASE_INTEGRATION.md](./DA
 - Local Brevo settings are stored using .NET user-secrets. For deployment, use the hosting provider’s secret environment settings: `Brevo__ApiKey`, `Brevo__SenderEmail`, and `Brevo__SenderName`.
 - Only addresses in the PUP student email domain are accepted. OTP verification confirms access to that mailbox; the app does not check enrollment with PUP.
 - OTP state and resend limits are held in application memory. A multi-instance deployment needs shared distributed storage and rate limiting.
-
-
