@@ -1,4 +1,5 @@
 using KlassRoom.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -6,11 +7,13 @@ namespace KlassRoom.Controllers
 {
     public class HomeController : Controller
     {
+        [Authorize(Policy = "KlassRoomAccess")]
         public IActionResult Index()
         {
             return View();
         }
 
+        [Authorize(Policy = "KlassRoomAccess")]
         public IActionResult Profile()
         {
             return View();
@@ -21,6 +24,7 @@ namespace KlassRoom.Controllers
             return View();
         }
 
+        [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

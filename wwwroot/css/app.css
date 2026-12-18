@@ -88,6 +88,27 @@ body {
     color: #ffffff;
 }
 
+.app-header__signout {
+    position: absolute;
+    right: max(14px, env(safe-area-inset-right));
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+}
+
+.app-header__signout button {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 9999px;
+    background: transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
 .app-main {
     flex: 1 0 auto;
     width: 100%;
@@ -355,6 +376,13 @@ body {
     font-weight: 600;
     line-height: 1.1;
     opacity: 0.95;
+}
+
+.floor-room__remaining {
+    font-size: clamp(6px, 1.4vw, 8px);
+    font-weight: 500;
+    line-height: 1.1;
+    opacity: 0.9;
 }
 
 .floor-room:focus-visible {
@@ -749,6 +777,12 @@ body {
     box-shadow: 0 0 0 3px rgba(120, 0, 0, 0.12);
 }
 
+.room-form__control:disabled,
+.room-modal__primary-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 .room-form__error {
     margin: 0;
     font-size: 11.5px;
@@ -1092,9 +1126,12 @@ body {
 
 .floor-updated {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 8px;
     width: fit-content;
+    max-width: 100%;
     margin: 10px auto 0;
     padding: 5px 12px;
     border-radius: 9999px;
@@ -1103,6 +1140,18 @@ body {
     font-size: 11.5px;
     font-weight: 600;
     line-height: 1.2;
+}
+
+.floor-updated [data-live-status] {
+    white-space: nowrap;
+}
+
+.floor-updated [data-live-status][data-state="disconnected"] {
+    color: #b91c1c;
+}
+
+.floor-updated [data-live-status][data-state="reconnecting"] {
+    color: #b45309;
 }
 
 .floor-updated__icon {
@@ -1119,11 +1168,13 @@ body {
     flex-shrink: 0;
 }
 
+/* Mobile-transparent wrappers (no effect on mobile layout) */
 .dash-layout,
 .dash-left-col {
     display: contents;
 }
 
+/* PC / Desktop View */
 @media (min-width: 900px) {
     .app-main {
         max-width: none;
@@ -1153,7 +1204,6 @@ body {
 
     .dash-logs {
         flex: 1;
-        height: auto;
         min-height: 260px;
     }
 

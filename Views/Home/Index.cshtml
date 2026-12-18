@@ -35,7 +35,6 @@
 
 <section class="floor-card" aria-label="5th Floor Room Map">
     <h2 class="floor-card__title">Reserve a room</h2>
-    <p class="room-form__error" data-reservation-load-error role="alert" hidden></p>
     <div class="floor-map" role="region" aria-label="Interactive floorplan">
         <!-- Top row rooms -->
         <button type="button" class="floor-room room-s511" data-room-id="S511" data-status="vacant" aria-label="Room S511, Vacant">
@@ -119,6 +118,7 @@
     <div class="floor-updated" role="status" aria-live="polite">
         <span class="floor-updated__icon" aria-hidden="true">!</span>
         <span data-last-updated>Last updated: —</span>
+        <span data-live-status data-state="connecting">Connecting to live updates…</span>
     </div>
 
     <div class="floor-legend" aria-label="Room status legend">
@@ -135,10 +135,6 @@
             Occupied
         </span>
     </div>
-</section>
-
-<section class="dash-logs" aria-label="Reservation logs">
-    <ul class="dash-logs__list" data-reservation-logs></ul>
 </section>
 </div>
 
@@ -171,7 +167,6 @@
                        name="section"
                        type="text"
                        class="room-form__control"
-                       maxlength="50"
                        placeholder="e.g. BSCS 2-3"
                        required />
             </div>
@@ -182,7 +177,6 @@
                        name="professor"
                        type="text"
                        class="room-form__control"
-                       maxlength="100"
                        placeholder="e.g. Juan Dela Cruz"
                        required />
             </div>
@@ -193,33 +187,26 @@
                        name="subject"
                        type="text"
                        class="room-form__control"
-                       maxlength="150"
                        placeholder="COMP019 - Applications Development & Emerging Technologies"
-                       required />
-            </div>
-
-            <div class="room-form__field">
-                <label class="room-form__label" for="reserve-date">Reservation Date</label>
-                <input id="reserve-date"
-                       name="reservationDate"
-                       type="date"
-                       class="room-form__control"
                        required />
             </div>
 
             <div class="room-form__row">
                 <div class="room-form__field">
                     <label class="room-form__label" for="reserve-start">Start Time</label>
-                    <input id="reserve-start" name="startTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                    <input id="reserve-start" name="startTime" type="time" min="05:01" max="21:00" class="room-form__control" required />
                 </div>
 
                 <div class="room-form__field">
                     <label class="room-form__label" for="reserve-end">End Time</label>
-                    <input id="reserve-end" name="endTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                    <input id="reserve-end" name="endTime" type="time" min="05:01" max="21:00" class="room-form__control" required />
                 </div>
             </div>
 
             <p class="room-form__error" data-reserve-error hidden></p>
+            <p class="room-form__error room-form__closed" data-hours-closed role="status" hidden>
+                Reservations are available from 5:01 AM to 9:00 PM. Booking is unavailable from 9:01 PM to 5:00 AM.
+            </p>
 
             <div class="room-modal__notice">
                 <span class="room-modal__notice-icon" aria-hidden="true">!</span>
@@ -315,8 +302,6 @@
                 <span data-details-notice>This room is currently reserved.</span>
             </div>
 
-            <p class="room-form__error" data-cancel-error role="alert" hidden></p>
-
             <button type="button" class="room-modal__primary-btn" data-cancel-reservation>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -333,5 +318,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
     <script src="~/js/dashboard.js" asp-append-version="true"></script>
 }

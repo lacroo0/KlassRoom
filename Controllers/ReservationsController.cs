@@ -1,14 +1,16 @@
 using KlassRoom.Models;
 using KlassRoom.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KlassRoom.Controllers
 {
     [ApiController]
+    [Authorize(Policy = "KlassRoomAccess")]
     [Route("api/reservations")]
     public class ReservationsController : ControllerBase
     {
-        private static readonly TimeSpan OpeningTime = TimeSpan.FromHours(5);
+        private static readonly TimeSpan OpeningTime = TimeSpan.FromHours(5) + TimeSpan.FromMinutes(1);
         private static readonly TimeSpan ClosingTime = TimeSpan.FromHours(21);
 
         private readonly IReservationStore _reservationStore;
@@ -43,7 +45,7 @@ namespace KlassRoom.Controllers
 
             if (request.StartTime < OpeningTime || request.EndTime > ClosingTime)
             {
-                return BadRequest(new { message = "Reservations are only allowed between 5:00 AM and 9:00 PM." });
+                return BadRequest(new { message = "Reservations are only allowed between 5:01 AM and 9:00 PM." });
             }
 
             if (request.EndTime <= request.StartTime)

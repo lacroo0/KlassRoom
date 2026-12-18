@@ -26,6 +26,12 @@
                  height="27"
                  class="app-header__logo" /><span class="app-header__wordmark">lassRoom</span>
         </a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <form asp-controller="Account" asp-action="SignOutAccount" method="post" class="app-header__signout">
+                <button type="submit">Sign out</button>
+            </form>
+        }
     </header>
 
     <main class="app-main">

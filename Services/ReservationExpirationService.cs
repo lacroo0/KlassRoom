@@ -6,13 +6,16 @@ namespace KlassRoom.Services
     public sealed class ReservationExpirationService : BackgroundService
     {
         private readonly IReservationStore _reservationStore;
+        private readonly RoomReservationBroadcaster _reservationBroadcaster;
         private readonly ILogger<ReservationExpirationService> _logger;
 
         public ReservationExpirationService(
             IReservationStore reservationStore,
+            RoomReservationBroadcaster reservationBroadcaster,
             ILogger<ReservationExpirationService> logger)
         {
             _reservationStore = reservationStore;
+            _reservationBroadcaster = reservationBroadcaster;
             _logger = logger;
         }
 
@@ -30,6 +33,7 @@ namespace KlassRoom.Services
                     if (expired > 0)
                     {
                         _logger.LogInformation("Marked {Count} room reservation(s) as expired.", expired);
+                        await _reservationBroadcaster.BroadcastTodayAsync(stoppingToken);
                     }
                 }
                 catch (GoogleApiException exception)
