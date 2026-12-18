@@ -109,14 +109,9 @@ builder.Services.AddAuthorization(options =>
     }
 });
 
-var databaseProvider = builder.Configuration["Database:Provider"] ?? "GoogleSheets";
+var databaseProvider = builder.Configuration["Database:Provider"] ?? "SqlServer";
 switch (databaseProvider.Trim().ToLowerInvariant())
 {
-    case "googlesheets":
-        builder.Services.AddSingleton<GoogleSheetsReservationStore>();
-        builder.Services.AddSingleton<IReservationStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<GoogleSheetsReservationStore>());
-        break;
     case "sqlserver":
         var connectionString = builder.Configuration.GetConnectionString("KlassRoom");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -133,7 +128,7 @@ switch (databaseProvider.Trim().ToLowerInvariant())
         break;
     default:
         throw new InvalidOperationException(
-            $"Unsupported Database:Provider '{databaseProvider}'. Use 'GoogleSheets' or 'SqlServer'.");
+            $"Unsupported Database:Provider '{databaseProvider}'. Use 'SqlServer'.");
 }
 
 builder.Services.AddHostedService<DailyRoomResetService>();

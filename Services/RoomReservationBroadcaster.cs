@@ -17,12 +17,18 @@ public sealed class RoomReservationBroadcaster(
             now,
             cancellationToken);
 
-        return reservations
-            .Where(reservation => reservation.ReservationDate == today)
-            .ToDictionary(
-                reservation => reservation.RoomCode,
-                RoomReservation.From,
-                StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, RoomReservation>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var reservation in reservations.Where(r => r.ReservationDate == today))
+        {
+            var roomReservation = RoomReservation.From(reservation);
+            if (!result.ContainsKey(reservation.RoomCode))
+            {
+                result[reservation.RoomCode] = roomReservation;
+            }
+        }
+
+        return result;
     }
 
     public async Task BroadcastTodayAsync(CancellationToken cancellationToken)
