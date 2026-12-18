@@ -32,7 +32,7 @@ The .NET SDK version should be 10.x.
 
 ### 2. Configure the local database
 
-KlassRoom uses Microsoft SQL Server. Windows developers can use the LocalDB development default. On Debian/Linux, use the included SQL Server container instead; LocalDB does not run on Debian. Follow [DATABASE_INTEGRATION.md](./DATABASE_INTEGRATION.md) for platform-specific setup, first-start database creation, and how to inspect the tables.
+KlassRoom uses Microsoft SQL Server. Windows developers can use the LocalDB development default. On Debian/Linux, use the included SQL Server container instead; LocalDB does not run on Debian. Follow [DATABASE_INTEGRATION.md](./docs/DATABASE_INTEGRATION.md) for platform-specific setup, first-start database creation, and how to inspect the tables.
 
 ### 3. Prepare Brevo
 
@@ -70,7 +70,7 @@ Open `https://localhost:7165` if the browser does not open automatically. Enter 
 
 To run from Visual Studio instead, select the `https` launch profile and press **F5**. Stop and restart the app after changing user-secrets so it reloads the configuration.
 
-For database setup and a simple panel explanation, see [DATABASE_INTEGRATION.md](./DATABASE_INTEGRATION.md). For a visual explanation of how booking input becomes room status and history, see [the architecture and data-flow diagrams](./.github/modernize/assessment/engines/facts/architecture-diagram.md). For more Brevo configuration and OTP limitations, see [BREVO_OTP_SETUP.md](./BREVO_OTP_SETUP.md).
+For database setup and a simple panel explanation, see [DATABASE_INTEGRATION.md](./docs/DATABASE_INTEGRATION.md). For a visual explanation of how booking input becomes room status and history, see [the architecture and data-flow diagrams](./docs/architecture-diagram.md). For more Brevo configuration and OTP limitations, see [BREVO_OTP_SETUP.md](./docs/BREVO_OTP_SETUP.md). Microsoft sign-in notes are in [MICROSOFT_AUTHENTICATION.md](./docs/MICROSOFT_AUTHENTICATION.md).
 
 ## Configuration and security notes
 
