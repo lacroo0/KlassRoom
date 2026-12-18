@@ -9,6 +9,7 @@
     const reserveForm = modal.querySelector("[data-reserve-form]");
     const reserveRoomNameEl = modal.querySelector("[data-reserve-room-name]");
     const reserveErrorEl = modal.querySelector("[data-reserve-error]");
+    const hoursClosedEl = modal.querySelector("[data-hours-closed]");
 
     const detailsView = modal.querySelector("[data-details-view]");
     const detailsRoomNameEl = modal.querySelector("[data-details-room-name]");
@@ -24,18 +25,41 @@
     const summaryTimeEl = document.querySelector("[data-summary-time]");
     const selectedRoomEl = document.querySelector("[data-selected-room]");
     const lastUpdatedEl = document.querySelector("[data-last-updated]");
+    const liveStatusEl = document.querySelector("[data-live-status]");
+
+    let liveUpdateStatus = "Connecting to live updates...";
 
     function updateLastUpdated() {
         if (!lastUpdatedEl) return;
-        const now = new Date();
+        const now = getServerNow();
         const formatted = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
         lastUpdatedEl.textContent = `Last updated: ${formatted}`;
     }
+
+    function setLiveUpdateStatus(status, state = "connecting") {
+        liveUpdateStatus = status;
+        if (liveStatusEl) {
+            liveStatusEl.textContent = status;
+            liveStatusEl.dataset.state = state;
+        } else {
+            updateLastUpdated();
+        }
+    }
+
     const logsListEl = document.querySelector("[data-reservation-logs]");
     const profileAlertEl = document.querySelector("[data-profile-alert]");
 
     const reservations = new Map();
     let activeRoomBtn = null;
+    let liveConnection = null;
+    let serverClockOffsetMs = 0;
+    let serverClockSynced = false;
+    let refreshTimeoutId = null;
+    let dailyResetAt = 0;
+    let dailyResetWarningFor = 0;
+    let dailyResetCountdownLogEl = null;
+    const refreshIntervalMs = 60000;
+    let nextRefreshAt = (Math.floor(Date.now() / refreshIntervalMs) + 1) * refreshIntervalMs;
 
     function formatStatus(status) {
         if (status === "reserved") return "Reserved";
@@ -53,8 +77,12 @@
         return `${hour12}:${minuteStr} ${period}`;
     }
 
+    function getServerNow() {
+        return new Date(Date.now() + serverClockOffsetMs);
+    }
+
     function getCurrentHHMM() {
-        const now = new Date();
+        const now = getServerNow();
         const hh = String(now.getHours()).padStart(2, "0");
         const mm = String(now.getMinutes()).padStart(2, "0");
         return `${hh}:${mm}`;
@@ -64,7 +92,7 @@
         if (!endTime || !endTime.includes(":")) return null;
         const [endH, endM] = endTime.split(":").map(Number);
         if (Number.isNaN(endH) || Number.isNaN(endM)) return null;
-        const now = new Date();
+        const now = getServerNow();
         const nowMinutes = now.getHours() * 60 + now.getMinutes();
         const endMinutes = endH * 60 + endM;
         const diff = endMinutes - nowMinutes;
@@ -84,6 +112,23 @@
         btn.innerHTML = `<span>${roomId}</span>`;
     }
 
+    function applyReservations(snapshot, appendNewLogs = false) {
+        const nextReservations = snapshot && typeof snapshot === "object" ? snapshot : {};
+        Object.entries(nextReservations).forEach(([roomId, info]) => {
+            const previousReservation = reservations.get(roomId);
+            if (appendNewLogs && previousReservation?.reservedAt !== info.reservedAt) {
+                appendReservationLog(info.section, roomId, info.startTime, info.endTime);
+            }
+        });
+
+        reservations.clear();
+        Object.entries(nextReservations).forEach(([roomId, info]) => {
+            reservations.set(roomId, info);
+        });
+        syncRoomStatuses();
+        syncSummary();
+    }
+
     function syncRoomStatuses() {
         const currentHHMM = getCurrentHHMM();
         rooms.forEach((btn) => {
@@ -98,7 +143,6 @@
 
             let status = "reserved";
             if (currentHHMM >= info.endTime) {
-                reservations.delete(roomId);
                 status = "vacant";
             } else if (currentHHMM >= info.startTime) {
                 status = "occupied";
@@ -168,6 +212,7 @@
         }
         if (detailsView) detailsView.hidden = true;
         showReserveError("");
+        updateReservationAvailability();
     }
 
     function openDetailsView(roomId, status) {
@@ -260,7 +305,7 @@
     });
 
     if (reserveForm) {
-        reserveForm.addEventListener("submit", (event) => {
+        reserveForm.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (!activeRoomBtn) return;
 
@@ -276,8 +321,14 @@
                 return;
             }
 
-            if (startTime < "05:00" || endTime > "21:00") {
-                showReserveError("Reservations are only allowed between 5:00 AM and 9:00 PM.");
+            if (startTime < "05:01" || endTime > "21:00") {
+                showReserveError("Reservations are only allowed between 5:01 AM and 9:00 PM.");
+                return;
+            }
+
+            if (!isReservationWindowOpen()) {
+                updateReservationAvailability();
+                showReserveError("Reservations are unavailable from 9:01 PM until 5:00 AM.");
                 return;
             }
 
@@ -286,14 +337,42 @@
                 return;
             }
 
-            const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
-            reservations.set(roomId, { section, professor, subject, startTime, endTime });
+            if (endTime <= getCurrentHHMM()) {
+                showReserveError("The reservation end time must be later than the current time.");
+                return;
+            }
 
-            syncRoomStatuses();
-            syncSummary();
-            appendReservationLog(section, roomId, startTime, endTime);
-            reserveForm.reset();
-            closeModal();
+            const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
+            if (!liveConnection || liveConnection.state !== signalR.HubConnectionState.Connected) {
+                showReserveError("Live updates are not connected. Please wait and try again.");
+                return;
+            }
+
+            const reservation = {
+                roomId,
+                section,
+                professor,
+                subject,
+                startTime,
+                endTime,
+                reservedAt: getServerNow().toISOString()
+            };
+            const submitButton = reserveForm.querySelector('[type="submit"]');
+            reserveForm.dataset.submitting = "true";
+            if (submitButton) submitButton.disabled = true;
+            showReserveError("");
+
+            try {
+                await liveConnection.invoke("ReserveRoom", reservation);
+                reserveForm.reset();
+                closeModal();
+            } catch (error) {
+                console.error("Could not create the reservation.", error);
+                showReserveError(error?.message || "Unable to reserve this room.");
+            } finally {
+                delete reserveForm.dataset.submitting;
+                updateReservationAvailability();
+            }
         });
     }
 
@@ -306,10 +385,35 @@
         return `${hour12}:${mStr} ${suffix}`;
     }
 
+    function appendSystemLog(messageText) {
+        if (!logsListEl) return null;
+
+        const now = getServerNow();
+        const nowHours = now.getHours();
+        const nowMinutes = String(now.getMinutes()).padStart(2, "0");
+        const nowSuffix = nowHours >= 12 ? "pm" : "am";
+        const item = document.createElement("li");
+        item.className = "dash-logs__item";
+
+        const time = document.createElement("span");
+        time.className = "log-time";
+        time.textContent = `${nowHours % 12 || 12}:${nowMinutes} ${nowSuffix}`;
+
+        const message = document.createElement("span");
+        message.className = "log-desc";
+        message.textContent = messageText;
+        item.append(time, " ", message);
+        logsListEl.append(item);
+        if (logsListEl.parentElement) {
+            logsListEl.parentElement.scrollTop = logsListEl.parentElement.scrollHeight;
+        }
+        return item;
+    }
+
     function appendReservationLog(section, roomId, startTime, endTime) {
         if (!logsListEl) return;
 
-        const now = new Date();
+        const now = getServerNow();
         const nowHours = now.getHours();
         const nowMinutes = String(now.getMinutes()).padStart(2, "0");
         const nowSuffix = nowHours >= 12 ? "pm" : "am";
@@ -346,15 +450,25 @@
     }
 
     if (cancelBtn) {
-        cancelBtn.addEventListener("click", () => {
+        cancelBtn.addEventListener("click", async () => {
             if (!activeRoomBtn) return;
             const roomId = activeRoomBtn.getAttribute("data-room-id") ?? "";
-            reservations.delete(roomId);
 
-            activeRoomBtn.setAttribute("data-status", "vacant");
-            activeRoomBtn.setAttribute("aria-label", `Room ${roomId}, Vacant`);
-            syncSummary();
-            closeModal();
+            if (!liveConnection || liveConnection.state !== signalR.HubConnectionState.Connected) {
+                if (detailsNoticeEl) detailsNoticeEl.textContent = "Live updates are not connected. Please try again.";
+                return;
+            }
+
+            cancelBtn.disabled = true;
+            try {
+                await liveConnection.invoke("CancelRoom", roomId);
+                closeModal();
+            } catch (error) {
+                console.error("Could not cancel the reservation.", error);
+                if (detailsNoticeEl) detailsNoticeEl.textContent = error?.message || "Could not cancel the reservation. Please try again.";
+            } finally {
+                cancelBtn.disabled = false;
+            }
         });
     }
 
@@ -370,10 +484,189 @@
         }
     });
 
+    function isReservationWindowOpen() {
+        if (!serverClockSynced) return false;
+        const now = getServerNow();
+        const minutes = now.getHours() * 60 + now.getMinutes();
+        return minutes >= 5 * 60 + 1 && minutes < 21 * 60 + 1;
+    }
+
+    function updateReservationAvailability() {
+        if (!reserveForm) return;
+
+        const isOpen = isReservationWindowOpen();
+        const isSubmitting = reserveForm.dataset.submitting === "true";
+        reserveForm.querySelectorAll("input, button[type=submit]").forEach((control) => {
+            control.disabled = !isOpen || (control.type === "submit" && isSubmitting);
+        });
+        if (hoursClosedEl) hoursClosedEl.hidden = isOpen;
+    }
+
+    function getNextLocalResetTime() {
+        const resetAt = new Date();
+        resetAt.setHours(21, 0, 0, 0);
+        if (Date.now() >= resetAt.getTime()) resetAt.setDate(resetAt.getDate() + 1);
+        return resetAt.getTime();
+    }
+
+    async function refreshDailyResetStatus() {
+        const status = await liveConnection.invoke("GetDailyResetStatus");
+        const serverNow = Date.parse(status.serverNow);
+        const resetAt = Date.parse(status.resetAt);
+        if (!Number.isFinite(serverNow) || !Number.isFinite(resetAt)) {
+            throw new Error("The daily reset schedule returned an invalid time.");
+        }
+
+        serverClockOffsetMs = serverNow - Date.now();
+        serverClockSynced = true;
+        dailyResetAt = resetAt;
+        updateDailyResetCountdown();
+        updateReservationAvailability();
+        updateRefreshCountdown();
+        scheduleReservationRefresh();
+    }
+
+    function updateDailyResetCountdown(secondsRemaining) {
+        if (typeof secondsRemaining === "number") {
+            const message = `Daily reset in ${secondsRemaining} seconds`;
+            if (!dailyResetCountdownLogEl || !dailyResetCountdownLogEl.isConnected) {
+                dailyResetCountdownLogEl = appendSystemLog(message);
+            } else {
+                const description = dailyResetCountdownLogEl.querySelector(".log-desc");
+                if (description) description.textContent = message;
+            }
+            return;
+        }
+
+        if (!dailyResetAt) return;
+        const remaining = dailyResetAt - (Date.now() + serverClockOffsetMs);
+        if (remaining <= 0) return;
+        if (remaining <= 60000 && dailyResetWarningFor !== dailyResetAt) {
+            dailyResetWarningFor = dailyResetAt;
+            appendSystemLog("Warning: Daily reset at 9:00 PM. All reservations and logs will be cleared.");
+        }
+        if (remaining <= 10000) {
+            updateDailyResetCountdown(Math.ceil(remaining / 1000));
+        }
+    }
+
+    async function refreshReservations(appendNewLogs = false) {
+        const snapshot = await liveConnection.invoke("GetReservations");
+        applyReservations(snapshot, appendNewLogs);
+    }
+
+    async function startHubConnection() {
+        if (liveConnection.state !== signalR.HubConnectionState.Disconnected) return;
+
+        try {
+            await liveConnection.start();
+        } catch (error) {
+            setLiveUpdateStatus("Live updates unavailable; retrying…", "disconnected");
+            console.error("Could not connect to the reservation hub.", error);
+            window.setTimeout(startHubConnection, 5000);
+            return;
+        }
+
+        try {
+            await refreshReservations();
+            await refreshDailyResetStatus();
+        } catch (error) {
+            console.error("Could not load dashboard data from the server.", error);
+        }
+    }
+
+    function updateRefreshCountdown() {
+        if (!liveConnection || liveConnection.state !== signalR.HubConnectionState.Connected) return;
+        const secondsRemaining = Math.max(0, Math.ceil((nextRefreshAt - (Date.now() + serverClockOffsetMs)) / 1000));
+        const minutes = String(Math.floor(secondsRemaining / 60)).padStart(2, "0");
+        const seconds = String(secondsRemaining % 60).padStart(2, "0");
+        setLiveUpdateStatus(`Next refresh in ${minutes}:${seconds}`, "connected");
+    }
+
+    function scheduleReservationRefresh() {
+        if (refreshTimeoutId !== null) window.clearTimeout(refreshTimeoutId);
+
+        const serverNow = Date.now() + serverClockOffsetMs;
+        nextRefreshAt = (Math.floor(serverNow / refreshIntervalMs) + 1) * refreshIntervalMs;
+        updateRefreshCountdown();
+        refreshTimeoutId = window.setTimeout(async () => {
+            refreshTimeoutId = null;
+            syncRoomStatuses();
+            syncSummary();
+            if (liveConnection && liveConnection.state === signalR.HubConnectionState.Connected) {
+                try {
+                    await refreshReservations(true);
+                    await refreshDailyResetStatus();
+                    appendSystemLog("Latest room updates received");
+                } catch (error) {
+                    console.error("Could not reconcile dashboard data with the current time.", error);
+                }
+            }
+            scheduleReservationRefresh();
+        }, Math.max(0, nextRefreshAt - (Date.now() + serverClockOffsetMs)));
+    }
+
     syncRoomStatuses();
     syncSummary();
+
+    if (window.signalR) {
+        liveConnection = new signalR.HubConnectionBuilder()
+            .withUrl("/hubs/rooms")
+            .withAutomaticReconnect()
+            .build();
+
+        liveConnection.on("RoomReservationsUpdated", (snapshot) => applyReservations(snapshot, true));
+        liveConnection.on("DailyResetWarning", () => {
+            if (!dailyResetAt) dailyResetAt = getNextLocalResetTime();
+            if (dailyResetWarningFor !== dailyResetAt) {
+                dailyResetWarningFor = dailyResetAt;
+                appendSystemLog("Warning: Daily reset at 9:00 PM. All reservations and logs will be cleared.");
+            }
+        });
+        liveConnection.on("DailyResetCountdown", (secondsRemaining) => updateDailyResetCountdown(secondsRemaining));
+        liveConnection.on("DailyReset", async (snapshot) => {
+            if (logsListEl) logsListEl.replaceChildren();
+            dailyResetCountdownLogEl = null;
+            dailyResetWarningFor = 0;
+            applyReservations(snapshot);
+            appendSystemLog("Daily room schedule reset");
+            try {
+                await refreshDailyResetStatus();
+            } catch (error) {
+                console.error("Could not load the next daily reset time.", error);
+            }
+        });
+        liveConnection.onreconnecting((error) => {
+            setLiveUpdateStatus("Reconnecting to live updates…", "reconnecting");
+            if (error) console.warn("SignalR connection interrupted.", error);
+        });
+        liveConnection.onreconnected(async () => {
+            try {
+                await refreshReservations();
+                await refreshDailyResetStatus();
+            } catch (error) {
+                console.error("Could not refresh dashboard data after reconnecting.", error);
+            }
+        });
+        liveConnection.onclose((error) => {
+            setLiveUpdateStatus("Live updates disconnected", "disconnected");
+            if (error) console.error("SignalR connection closed.", error);
+            window.setTimeout(startHubConnection, 5000);
+        });
+
+        setLiveUpdateStatus("Connecting to live updates…", "connecting");
+        startHubConnection();
+    } else {
+        setLiveUpdateStatus("SignalR client failed to load", "disconnected");
+        console.error("The local SignalR browser client is unavailable.");
+    }
+
     setInterval(() => {
         syncRoomStatuses();
         syncSummary();
-    }, 30000);
+        updateRefreshCountdown();
+        updateDailyResetCountdown();
+        updateReservationAvailability();
+    }, 1000);
+    scheduleReservationRefresh();
 })();

@@ -118,6 +118,7 @@
     <div class="floor-updated" role="status" aria-live="polite">
         <span class="floor-updated__icon" aria-hidden="true">!</span>
         <span data-last-updated>Last updated: —</span>
+        <span data-live-status data-state="connecting">Connecting to live updates…</span>
     </div>
 
     <div class="floor-legend" aria-label="Room status legend">
@@ -193,16 +194,19 @@
             <div class="room-form__row">
                 <div class="room-form__field">
                     <label class="room-form__label" for="reserve-start">Start Time</label>
-                    <input id="reserve-start" name="startTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                    <input id="reserve-start" name="startTime" type="time" min="05:01" max="21:00" class="room-form__control" required />
                 </div>
 
                 <div class="room-form__field">
                     <label class="room-form__label" for="reserve-end">End Time</label>
-                    <input id="reserve-end" name="endTime" type="time" min="05:00" max="21:00" class="room-form__control" required />
+                    <input id="reserve-end" name="endTime" type="time" min="05:01" max="21:00" class="room-form__control" required />
                 </div>
             </div>
 
             <p class="room-form__error" data-reserve-error hidden></p>
+            <p class="room-form__error room-form__closed" data-hours-closed role="status" hidden>
+                Reservations are available from 5:01 AM to 9:00 PM. Booking is unavailable from 9:01 PM to 5:00 AM.
+            </p>
 
             <div class="room-modal__notice">
                 <span class="room-modal__notice-icon" aria-hidden="true">!</span>
@@ -314,5 +318,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/lib/microsoft-signalr/signalr.min.js" asp-append-version="true"></script>
     <script src="~/js/dashboard.js" asp-append-version="true"></script>
 }
