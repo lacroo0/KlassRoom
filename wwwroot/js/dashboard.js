@@ -60,13 +60,28 @@
         return `${hh}:${mm}`;
     }
 
+    function getMinutesLeft(endTime) {
+        if (!endTime || !endTime.includes(":")) return null;
+        const [endH, endM] = endTime.split(":").map(Number);
+        if (Number.isNaN(endH) || Number.isNaN(endM)) return null;
+        const now = new Date();
+        const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        const endMinutes = endH * 60 + endM;
+        const diff = endMinutes - nowMinutes;
+        return diff > 0 ? diff : 0;
+    }
+
     function renderRoomLabel(btn, roomId, info, status) {
-        const timeText = status === "occupied" && info
-            ? `(${formatTime(info.startTime)} - ${formatTime(info.endTime)})`
-            : "";
-        btn.innerHTML = timeText
-            ? `<span>${roomId}</span><span class="floor-room__time">${timeText}</span>`
-            : `<span>${roomId}</span>`;
+        if (status === "occupied" && info) {
+            const timeText = `(${formatTime(info.startTime)} - ${formatTime(info.endTime)})`;
+            const minsLeft = getMinutesLeft(info.endTime);
+            const remainingHtml = minsLeft !== null
+                ? `<span class="floor-room__remaining">${minsLeft} min left</span>`
+                : "";
+            btn.innerHTML = `<span>${roomId}</span><span class="floor-room__time">${timeText}</span>${remainingHtml}`;
+            return;
+        }
+        btn.innerHTML = `<span>${roomId}</span>`;
     }
 
     function syncRoomStatuses() {
@@ -172,10 +187,14 @@
                 : "—";
         }
         if (detailsNoticeEl) {
-            detailsNoticeEl.textContent =
-                status === "occupied"
-                    ? "This room is currently occupied."
-                    : "This room is currently reserved.";
+            if (status === "occupied") {
+                const minsLeft = info ? getMinutesLeft(info.endTime) : null;
+                detailsNoticeEl.textContent = minsLeft !== null
+                    ? `This room is currently occupied (${minsLeft} min left).`
+                    : "This room is currently occupied.";
+            } else {
+                detailsNoticeEl.textContent = "This room is currently reserved.";
+            }
         }
         if (cancelBtn) cancelBtn.hidden = status !== "reserved";
         if (reserveForm) reserveForm.hidden = true;

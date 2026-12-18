@@ -357,6 +357,13 @@ body {
     opacity: 0.95;
 }
 
+.floor-room__remaining {
+    font-size: clamp(6px, 1.4vw, 8px);
+    font-weight: 500;
+    line-height: 1.1;
+    opacity: 0.9;
+}
+
 .floor-room:focus-visible {
     outline: 2.5px solid var(--kr-maroon);
     outline-offset: -2px;
