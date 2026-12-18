@@ -13,6 +13,10 @@ var requireMicrosoftSignIn = builder.Configuration.GetValue<bool?>(
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient(nameof(EmailOtpService), client =>
+    client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<EmailOtpService>();
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;

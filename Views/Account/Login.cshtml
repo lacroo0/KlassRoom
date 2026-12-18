@@ -17,82 +17,55 @@
                  class="auth-logo" />
         </div>
 
-        <div class="auth-toggle"
-             data-auth-toggle
-             data-active="@activeMode"
-             role="tablist"
-             aria-label="Authentication mode">
-            <span class="auth-toggle__indicator" aria-hidden="true"></span>
-            <button type="button"
-                    id="tab-signin"
-                    class="auth-toggle__btn @(!isSignUp ? "is-active" : "")"
-                    data-auth-tab="signin"
-                    role="tab"
-                    tabindex="@(!isSignUp ? "0" : "-1")"
-                    aria-selected="@(!isSignUp ? "true" : "false")"
-                    aria-controls="panel-signin">
-                Sign in
-            </button>
-            <button type="button"
-                    id="tab-signup"
-                    class="auth-toggle__btn @(isSignUp ? "is-active" : "")"
-                    data-auth-tab="signup"
-                    role="tab"
-                    tabindex="@(isSignUp ? "0" : "-1")"
-                    aria-selected="@(isSignUp ? "true" : "false")"
-                    aria-controls="panel-signup">
-                Sign up
-            </button>
-        </div>
+        <div data-auth-step="email">
+            <div class="auth-signin-badge" aria-hidden="true">Sign in</div>
 
-        @if (!string.IsNullOrWhiteSpace(authError))
-        {
-            <div class="auth-alert" role="alert">
-                @authError
-            </div>
-        }
+            @if (!string.IsNullOrWhiteSpace(authError))
+            {
+                <div class="auth-alert" role="alert">
+                    @authError
+                </div>
+            }
 
-        <div id="panel-signin"
-             class="auth-panel"
-             data-auth-panel="signin"
-             role="tabpanel"
-             aria-labelledby="tab-signin"
-             hidden="@isSignUp">
-            <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
-                <input type="hidden" name="mode" value="signin" />
-                <button type="submit" class="auth-ms-btn">
-                    <span class="auth-ms-btn__icon" aria-hidden="true">
-                        <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="0" y="0" width="9.8" height="9.8" fill="#F25022" />
-                            <rect x="11.2" y="0" width="9.8" height="9.8" fill="#7FBA00" />
-                            <rect x="0" y="11.2" width="9.8" height="9.8" fill="#00A4EF" />
-                            <rect x="11.2" y="11.2" width="9.8" height="9.8" fill="#FFB900" />
-                        </svg>
-                    </span>
-                    <span class="auth-ms-btn__label">Sign in with Microsoft</span>
-                </button>
+            <div class="auth-alert" data-email-warning role="alert" hidden></div>
+
+            <form class="auth-form auth-form--email" data-email-form asp-controller="Account" asp-action="SendOtp" method="post">
+                <label class="sr-only" for="pup-school-email">PUP School Email</label>
+                <input id="pup-school-email"
+                       name="email"
+                       type="email"
+                       maxlength="254"
+                       class="auth-input"
+                       placeholder="PUP School Email"
+                       autocomplete="email"
+                       required />
+                <button type="submit" class="auth-submit-btn">Submit</button>
             </form>
         </div>
 
-        <div id="panel-signup"
-             class="auth-panel"
-             data-auth-panel="signup"
-             role="tabpanel"
-             aria-labelledby="tab-signup"
-             hidden="@(!isSignUp)">
-            <form class="auth-form" asp-controller="Account" asp-action="MicrosoftAuth" method="post">
-                <input type="hidden" name="mode" value="signup" />
-                <button type="submit" class="auth-ms-btn">
-                    <span class="auth-ms-btn__icon" aria-hidden="true">
-                        <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <rect x="0" y="0" width="9.8" height="9.8" fill="#F25022" />
-                            <rect x="11.2" y="0" width="9.8" height="9.8" fill="#7FBA00" />
-                            <rect x="0" y="11.2" width="9.8" height="9.8" fill="#00A4EF" />
-                            <rect x="11.2" y="11.2" width="9.8" height="9.8" fill="#FFB900" />
-                        </svg>
-                    </span>
-                    <span class="auth-ms-btn__label">Sign up with Microsoft</span>
-                </button>
+        <div data-auth-step="otp" hidden>
+            <div class="auth-signin-badge" aria-hidden="true">Enter the OTP</div>
+
+            <div class="auth-alert" data-otp-warning role="alert" aria-live="polite" hidden></div>
+
+            <form class="auth-form auth-form--otp" data-otp-form asp-controller="Account" asp-action="VerifyOtp" method="post">
+                <input type="hidden" name="email" data-otp-email-input />
+                <input type="hidden" name="otp" data-otp-value />
+
+                <div class="auth-otp-group" role="group" aria-label="4-digit OTP">
+                    <input type="text" class="auth-otp-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="OTP digit 1" required />
+                    <input type="text" class="auth-otp-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 2" required />
+                    <input type="text" class="auth-otp-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 3" required />
+                    <input type="text" class="auth-otp-input" inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="OTP digit 4" required />
+                </div>
+
+                <button type="submit" class="auth-submit-btn">Submit</button>
+
+                <button type="button" class="auth-resend-btn" data-otp-resend>Resend OTP</button>
+
+                <p class="auth-otp-hint">
+                    Enter the OTP sent to your <span data-otp-email></span> PUP email account
+                </p>
             </form>
         </div>
     </div>
