@@ -1,5 +1,6 @@
 using KlassRoom.Models;
 using KlassRoom.Services;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,6 +36,12 @@ namespace KlassRoom.Controllers
             CreateReservationRequest request,
             CancellationToken cancellationToken)
         {
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(ownerId))
+            {
+                return Unauthorized();
+            }
+
             var now = DateTime.Now;
 
             if (request.ReservationDate == DateOnly.MinValue
@@ -68,6 +75,7 @@ namespace KlassRoom.Controllers
             var result = await _reservationStore.CreateReservationAsync(
                 request,
                 now,
+                ownerId,
                 cancellationToken);
 
             return result.Status switch
@@ -85,12 +93,20 @@ namespace KlassRoom.Controllers
         [HttpDelete("{id:guid}")]
         public async Task<IActionResult> CancelReservation(Guid id, CancellationToken cancellationToken)
         {
-            if (!await _reservationStore.DeleteReservationAsync(id, cancellationToken))
+            var ownerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(ownerId))
             {
-                return NotFound(new { message = "This reservation no longer exists." });
+                return Unauthorized();
             }
 
-            return NoContent();
+            return await _reservationStore.CancelReservationAsync(id, ownerId, cancellationToken) switch
+            {
+                ReservationCancellationStatus.Cancelled => NoContent(),
+                ReservationCancellationStatus.NotOwner => Forbid(),
+                ReservationCancellationStatus.NotFound =>
+                    NotFound(new { message = "This reservation no longer exists." }),
+                _ => throw new InvalidOperationException("The reservation store returned an unsupported cancellation result.")
+            };
         }
     }
 }

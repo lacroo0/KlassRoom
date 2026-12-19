@@ -39,6 +39,7 @@ public sealed class KlassRoomDbContext : DbContext
             entity.Property(reservation => reservation.Professor).HasMaxLength(100).IsRequired();
             entity.Property(reservation => reservation.Subject).HasMaxLength(150).IsRequired();
             entity.Property(reservation => reservation.Status).HasMaxLength(20).IsRequired();
+            entity.Property(reservation => reservation.OwnerId).HasMaxLength(256);
             entity.Property(reservation => reservation.ReservationDate).HasColumnType("date");
             entity.Property(reservation => reservation.StartTime).HasColumnType("time");
             entity.Property(reservation => reservation.EndTime).HasColumnType("time");
@@ -82,6 +83,8 @@ public sealed class ReservationEntity
     public TimeSpan EndTime { get; set; }
 
     public string Status { get; set; } = "reserved";
+
+    public string? OwnerId { get; set; }
 
     public DateTime CreatedAt { get; set; }
 }

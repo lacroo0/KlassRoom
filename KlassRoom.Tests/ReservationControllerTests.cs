@@ -2,6 +2,8 @@
 using KlassRoom.Controllers;
 using KlassRoom.Models;
 using KlassRoom.Services;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KlassRoom.Tests;
@@ -17,6 +19,15 @@ public class ReservationControllerTests
     {
         _store = new FakeReservationStore();
         _controller = new ReservationsController(_store);
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(
+                    [new Claim(ClaimTypes.NameIdentifier, "account-1")],
+                    "test"))
+            }
+        };
     }
 
     [Test]
@@ -89,6 +100,7 @@ public class ReservationControllerTests
 
         Assert.That(_store.CreateCalls, Is.EqualTo(0));
     }
+
     private static CreateReservationRequest CreateValidRequest()
     {
         return new CreateReservationRequest
@@ -122,6 +134,7 @@ public class ReservationControllerTests
         public Task<ReservationCreateResult> CreateReservationAsync(
             CreateReservationRequest request,
             DateTime now,
+            string ownerId,
             CancellationToken ct)
         {
             CreateCalls++;
@@ -131,8 +144,11 @@ public class ReservationControllerTests
                     ReservationCreateStatus.Created, null));
         }
 
-        public Task<bool> DeleteReservationAsync(Guid id, CancellationToken ct)
-            => Task.FromResult(false);
+        public Task<ReservationCancellationStatus> CancelReservationAsync(
+            Guid id,
+            string ownerId,
+            CancellationToken ct)
+            => Task.FromResult(ReservationCancellationStatus.NotFound);
 
         public Task<int> ExpireReservationsAsync(DateTime now, CancellationToken ct)
             => Task.FromResult(0);

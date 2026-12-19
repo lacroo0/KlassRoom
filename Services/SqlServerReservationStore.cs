@@ -31,6 +31,9 @@ public sealed class SqlServerReservationStore : IReservationStore
         await db.Database.EnsureCreatedAsync(cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             """
+            IF COL_LENGTH(N'dbo.Reservations', N'OwnerId') IS NULL
+                ALTER TABLE [dbo].[Reservations] ADD [OwnerId] nvarchar(256) NULL;
+
             IF EXISTS (
                 SELECT 1
                 FROM sys.indexes
@@ -98,8 +101,10 @@ public sealed class SqlServerReservationStore : IReservationStore
     public async Task<ReservationCreateResult> CreateReservationAsync(
         CreateReservationRequest request,
         DateTime localNow,
+        string ownerId,
         CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
         var roomCode = request.RoomCode.Trim().ToUpperInvariant();
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         await ExpireReservationsAsync(db, localNow, cancellationToken);
@@ -128,6 +133,7 @@ public sealed class SqlServerReservationStore : IReservationStore
             StartTime = request.StartTime,
             EndTime = request.EndTime,
             Status = "reserved",
+            OwnerId = ownerId,
             CreatedAt = DateTime.UtcNow
         };
         db.Reservations.Add(entity);
@@ -146,8 +152,12 @@ public sealed class SqlServerReservationStore : IReservationStore
             ToResponse(entity));
     }
 
-    public async Task<bool> DeleteReservationAsync(Guid id, CancellationToken cancellationToken)
+    public async Task<ReservationCancellationStatus> CancelReservationAsync(
+        Guid id,
+        string ownerId,
+        CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(ownerId);
         await using var db = await _dbContextFactory.CreateDbContextAsync(cancellationToken);
         var reservation = await db.Reservations
             .SingleOrDefaultAsync(
@@ -155,12 +165,17 @@ public sealed class SqlServerReservationStore : IReservationStore
                 cancellationToken);
         if (reservation is null)
         {
-            return false;
+            return ReservationCancellationStatus.NotFound;
+        }
+
+        if (!string.Equals(reservation.OwnerId, ownerId, StringComparison.Ordinal))
+        {
+            return ReservationCancellationStatus.NotOwner;
         }
 
         reservation.Status = "cancelled";
         await db.SaveChangesAsync(cancellationToken);
-        return true;
+        return ReservationCancellationStatus.Cancelled;
     }
 
     public async Task<int> ExpireReservationsAsync(

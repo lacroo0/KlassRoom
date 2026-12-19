@@ -42,6 +42,12 @@ public sealed class RoomHub(
 
     public async Task ReserveRoom(RoomReservation reservation)
     {
+        var ownerId = Context.UserIdentifier;
+        if (string.IsNullOrWhiteSpace(ownerId))
+        {
+            throw new HubException("Sign in before creating a reservation.");
+        }
+
         var roomId = reservation?.RoomId?.Trim() ?? string.Empty;
         if (reservation is null
             || !RoomIds.Contains(roomId)
@@ -93,6 +99,7 @@ public sealed class RoomHub(
                 EndTime = endTime
             },
             now,
+            ownerId,
             Context.ConnectionAborted);
 
         if (result.Status != ReservationCreateStatus.Created)
@@ -110,6 +117,12 @@ public sealed class RoomHub(
 
     public async Task CancelRoom(string roomId)
     {
+        var ownerId = Context.UserIdentifier;
+        if (string.IsNullOrWhiteSpace(ownerId))
+        {
+            throw new HubException("Sign in before cancelling a reservation.");
+        }
+
         if (string.IsNullOrWhiteSpace(roomId))
         {
             throw new HubException("A room ID is required.");
@@ -123,8 +136,21 @@ public sealed class RoomHub(
                 item.ReservationDate == today
                 && string.Equals(item.RoomCode, roomId.Trim(), StringComparison.OrdinalIgnoreCase));
 
-        if (reservation is null
-            || !await reservationStore.DeleteReservationAsync(reservation.Id, Context.ConnectionAborted))
+        if (reservation is null)
+        {
+            throw new HubException("This reservation no longer exists.");
+        }
+
+        var cancellationStatus = await reservationStore.CancelReservationAsync(
+            reservation.Id,
+            ownerId,
+            Context.ConnectionAborted);
+        if (cancellationStatus == ReservationCancellationStatus.NotOwner)
+        {
+            throw new HubException("Only the account that created this reservation can cancel it.");
+        }
+
+        if (cancellationStatus == ReservationCancellationStatus.NotFound)
         {
             throw new HubException("This reservation no longer exists.");
         }

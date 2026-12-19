@@ -9,6 +9,13 @@ public enum ReservationCreateStatus
     RoomAlreadyReserved
 }
 
+public enum ReservationCancellationStatus
+{
+    Cancelled,
+    NotFound,
+    NotOwner
+}
+
 public sealed record ReservationCreateResult(
     ReservationCreateStatus Status,
     ReservationResponse? Reservation);
@@ -28,9 +35,13 @@ public interface IReservationStore
     Task<ReservationCreateResult> CreateReservationAsync(
         CreateReservationRequest request,
         DateTime localNow,
+        string ownerId,
         CancellationToken cancellationToken);
 
-    Task<bool> DeleteReservationAsync(Guid id, CancellationToken cancellationToken);
+    Task<ReservationCancellationStatus> CancelReservationAsync(
+        Guid id,
+        string ownerId,
+        CancellationToken cancellationToken);
 
     Task<int> ExpireReservationsAsync(DateTime localNow, CancellationToken cancellationToken);
 
