@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="KlassRoom.csproj" />
+  <Project Path="KlassRoom.Tests/KlassRoom.Tests.csproj" />
 </Solution>

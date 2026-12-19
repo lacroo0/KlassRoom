@@ -13,4 +13,10 @@
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0-rc.3.26522.148" />
   </ItemGroup>
 
+<ItemGroup>
+    <Compile Remove="KlassRoom.Tests/**/*.cs" />
+    <Content Remove="KlassRoom.Tests/**" />
+    <None Remove="KlassRoom.Tests/**" />
+</ItemGroup>
+
 </Project>
